@@ -1,7 +1,7 @@
 # AI Agent Tools and Scripts Guidelines
 
 Guidance for writing scripts and tools used by AI agents
-(such as Claude Code). Following these guidelines speeds
+(such as Claude Code and Codex). Following these guidelines speeds
 up development and minimizes token costs.
 
 ## Core Principles
@@ -139,9 +139,12 @@ points in the workflow.
 
 ### Existing Hooks
 
+- **Codex Stop hook** (`.codex/hooks.json`): calls the same
+  fast checks through `scripts/codex-stop-check.sh` and
+  returns Codex-compatible JSON. See [Codex setup](codex.md).
 - **Stop hook** (`.claude/hooks/stop-check.sh`): runs
-  `cargo xtask validate` when Rust files have been
-  modified, blocking stop if checks fail.
+  fmt-check, clippy, rustdoc, and tests when Rust files
+  have been modified, blocking stop if checks fail.
 
 ## Checklist for New Scripts
 

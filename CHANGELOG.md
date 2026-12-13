@@ -17,6 +17,10 @@ and this project adheres to
   again after the coverage gate's intermittent failure (#81). In this template,
   which has no publish job, a manual run only checks; a project that adds one
   must limit it to tag pushes.
+- Codex integration shares the Claude workflows through AGENTS.md, 22 project
+  skill adapters, three reviewer roles, and a Stop validation hook with
+  Codex-compatible JSON. Setup and hook trust are documented in
+  docs/ai-agents/codex.md.
 
 ### Changed
 
@@ -26,6 +30,9 @@ and this project adheres to
   (#81).
 
 ### Fixed
+
+- The Stop validation hook checks the value of stop_hook_active, so a false flag
+  no longer skips checks for modified Rust files.
 
 ### Removed
 

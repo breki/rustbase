@@ -22,15 +22,15 @@
 # Exit codes:
 #   0 -- all checks passed (or nothing to check)
 #   2 -- a check failed; stderr carries the failure output
-#       so Claude can fix the issues before stopping
+#       so the agent can fix the issues before stopping
 
 set -euo pipefail
 
 # --- Guard against infinite loops -------------------------
-# If Claude is already fixing issues from a previous hook
+# If the agent is already fixing issues from a previous hook
 # run, skip re-checking to avoid fix-fail cycles.
 input="$(cat)"
-if echo "$input" | grep -q '"stop_hook_active"'; then
+if echo "$input" | grep -Eq '"stop_hook_active"[[:space:]]*:[[:space:]]*true'; then
   exit 0
 fi
 

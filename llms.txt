@@ -1,6 +1,6 @@
 # rustbase
 
-> Opinionated Rust project template with Claude Code
+> Opinionated Rust project template with Claude Code and Codex
 > integration, quality gates, and CI/CD.
 
 ## Project Structure
@@ -36,6 +36,10 @@ include uncovered-line ranges per failing module, so
 diagnosis doesn't need a separate detail command.
 
 ## Claude Code Skills
+
+Codex reads `AGENTS.md` and discovers adapters in `.agents/skills/`.
+Use `$name` for the project workflow (`$review`, `$commit`, etc.).
+Setup, hook trust, and tool mappings: `docs/ai-agents/codex.md`.
 
 Slash commands shipped under `.claude/commands/`:
 

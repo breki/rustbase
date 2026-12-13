@@ -1,10 +1,14 @@
 # rustbase
 
-Opinionated Rust project template with Claude Code
+Opinionated Rust project template with Claude Code and Codex
 integration and quality gates.
 
 ## What's included
 
+- **Codex** integration: `AGENTS.md`, 22 project skills,
+  three reviewer roles, and a Stop validation hook. Shared
+  workflows stay in `.claude/` so both agents use the same
+  rules. See [Codex setup](docs/ai-agents/codex.md).
 - **Cargo workspace** with `crates/<name>` + `xtask`
 - **Optional web app**: Axum backend + Svelte 5/Vite
   frontend (delete if not needed)

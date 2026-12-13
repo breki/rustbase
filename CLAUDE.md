@@ -3,6 +3,10 @@
 This file provides guidance to Claude Code (claude.ai/code)
 when working with code in this repository.
 
+Codex enters through `AGENTS.md` and uses adapters for the same
+workflows. Keep shared rules here; see `docs/ai-agents/codex.md`
+for the Codex setup and tool mappings.
+
 **IMPORTANT: The working directory is already set to the
 project root. NEVER use `cd` to the project root or
 `git -C <dir>` -- blanket permission rules cannot be
