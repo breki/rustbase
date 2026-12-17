@@ -12,6 +12,16 @@ and this project adheres to
 
 ### Added
 
+### Changed
+
+### Fixed
+
+### Removed
+
+## [0.19.0] - 2026-12-17
+
+### Added
+
 - `release.yml` can be started by hand (Actions, Release, Run workflow) on any
   branch, so its coverage, duplication and audit gates run before a tag, and
   again after the coverage gate's intermittent failure (#81). In this template,
