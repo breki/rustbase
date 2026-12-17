@@ -180,3 +180,33 @@ only when no filter matched. `cargo xtask frontend-test App zzznomatch` reports
 OK without saying zzznomatch matched nothing. Making each filter count needs a
 check per filter, for example `vitest list --filesOnly <filter>` before the run.
 Found while reviewing commit bd8fb5f (the no-match fix).
+
+### coverage-artifacts-by-toolchain
+
+**Summary:** Isolate coverage artifacts by Rust toolchain
+
+Keybred reproduced stale test binaries after switching from Rust 1.99.1 to
+1.100.1. The binaries survived cargo llvm-cov clean --workspace. Moving them
+aside raised coverage from 88.0% to 94.0% with unchanged tests. Compare this
+reproduction with rustbase issue #81 and determine whether to isolate
+instrumented artifacts by toolchain or report only on binaries built in the
+current run.
+
+### cooldown-exact-suffixed-versions
+
+**Summary:** Check cooldown for exact suffixed Cargo versions
+
+Keybred reported preflight lookup failures for locked published Cargo versions
+with build metadata or prerelease suffixes, including spirv 0.3.0+sdk-1.3.268.0,
+toml 1.2.3+spec-1.1.0, and -zed releases. Verify each shape with registry
+fixtures and keep exact-version lookup separate from the stable-version filter
+for latest-aged and pin targets.
+
+### cooldown-registry-request-throttling
+
+**Summary:** Handle registry rate limits in cooldown checks
+
+Keybred saw HTTP 429 responses when the dependency cooldown gate repeated the
+registry requests from preflight for a large adoption. Evaluate short-lived
+metadata reuse, shared request pacing, or Retry-After handling for the repeated
+checks. Preserve the gate failure when registry metadata cannot be verified.

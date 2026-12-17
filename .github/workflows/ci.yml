@@ -34,6 +34,11 @@ jobs:
       - name: Install Rust
         run: rustup show active-toolchain || rustup toolchain install
 
+      # For large native builds, omit target from this cache and change
+      # both cache key prefixes (for example, from cargo- to test-deps-)
+      # so old archives containing target are not restored. To reduce
+      # test build size, set CARGO_PROFILE_TEST_DEBUG and CARGO_INCREMENTAL
+      # to "0" in this job's env.
       - uses: actions/cache@v4
         with:
           path: |
@@ -167,6 +172,9 @@ jobs:
       # platform the template targets; the files are thrown away. The
       # step fails when a dependency ships no licence text, long
       # before a project first ships a binary carrying it.
+      # The default selection uses publishable workspace members.
+      # For a private application (publish = false), add
+      # --package <application-crate> to the command below.
       - name: Third-party licence file generates
         run: |
           for t in x86_64-unknown-linux-gnu x86_64-pc-windows-msvc aarch64-apple-darwin; do

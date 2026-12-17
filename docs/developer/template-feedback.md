@@ -73,6 +73,35 @@ individual projects.
 
 ## Resolved
 
+### tf-2026-12-17-keep-ci-test-caches-small -- Keep CI test caches small
+
+Surfaced from Keybred’s template feedback (2026-12-17). CI test caches that
+include target can grow large in native projects. The workflow documents a
+downloads-only cache, a fresh key prefix, and test settings that reduce artifact
+size.
+
+### tf-2026-12-17-resolve-xtask-root-from-the-active-git-worktree -- Resolve xtask root from the active Git worktree
+
+Surfaced from Keybred’s template feedback (2026-12-17). A cached xtask binary
+can carry the path of a different Git worktree. Workspace discovery checks the
+manifests above the current directory first and uses the compiled path as a
+fallback. A regression test exercises different active and compiled checkout
+paths.
+
+### tf-2026-12-17-allow-time-for-cold-codex-stop-hook-builds -- Allow time for cold Codex Stop hook builds
+
+Surfaced from Keybred’s template feedback (2026-12-17). A cold Rust build
+exceeded the 120-second limit before the Codex Stop hook could finish. The
+template gives the hook 300 seconds and documents where downstream projects can
+adjust the timeout.
+
+### tf-2026-12-17-generate-ci-licence-notices-for-private-packages -- Generate CI licence notices for private packages
+
+Surfaced from Keybred’s template feedback (2026-12-17). The CI notice generator
+defaults to publishable workspace members, so a private-only workspace needs an
+explicit package. The workflow now shows where to pass the application crate
+with the existing missing-notice policy.
+
 ### tf-2026-10-19-changelog-add-glued-a-heading-to-a-bullet -- changelog add glued a heading to a bullet
 
 Surfaced from bombyx's template feedback (2026-10-19). `changelog add`

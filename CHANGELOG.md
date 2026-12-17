@@ -28,11 +28,15 @@ and this project adheres to
   instead of installing the newest, and logs their versions; README.md's
   prerequisites pin the same versions, so local and CI gates measure alike
   (#81).
+- The Codex Stop hook allows 300 seconds for validation, giving cold Rust builds
+  more time to finish.
 
 ### Fixed
 
 - The Stop validation hook checks the value of stop_hook_active, so a false flag
   no longer skips checks for modified Rust files.
+- `cargo xtask` uses the active Git worktree when checkouts share a build
+  directory.
 
 ### Removed
 

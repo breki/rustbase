@@ -56,6 +56,9 @@ For changed Rust files it runs:
 3. `cargo xtask doc`
 4. `cargo xtask test`
 
+The Stop hook has a 300-second timeout. Adjust `timeout` in
+`.codex/hooks.json` if a downstream project's cold build needs more time.
+
 A failed stage returns exit code 2 with its diagnostic on stderr;
 success returns an empty JSON object for Codex. The continuation guard
 skips a second invocation only when `stop_hook_active` is `true`.
