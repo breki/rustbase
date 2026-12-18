@@ -605,8 +605,8 @@ Five `cargo xtask` commands guard the dependency tree:
   (which runs it late) it only **warns** and the gate passes --
   which is why `/release` also runs the standalone command. Each
   audit is stopped after three minutes, and a stopped one counts
-  the same as an unreachable DB. `RUSTBASE_AUDIT_TIMEOUT_SECS` gives
-  it longer, for the first run on a machine, when cargo-audit
+  the same as an unreachable DB. The consuming project's audit timeout
+  variable gives it longer for the first run, when cargo-audit
   downloads the whole RustSec advisory database (later runs only
   update it). The prefix is the name `tasks_config()` passes to
   `Config::for_project` (`xtask/src/helpers.rs`), so a project
@@ -720,11 +720,11 @@ malformed line never fails the gate (a typo merged to `main`
 must not block every later change, including its fix); it is
 printed with any failing run's message instead.
 
-For a run before the waiver is committed, the
-**`RUSTBASE_DEP_AGE_ALLOW`** env var (`name@version`,
-comma-separated) waives locally -- e.g.
-`RUSTBASE_DEP_AGE_ALLOW=serde@1.0.999 cargo xtask validate` --
-and CI also reads it from the maintainer-set repository variable
+For a run before the waiver is committed, set the consuming
+project's cooldown allowance variable to the comma-separated
+`name@version` values before running `cargo xtask validate`.
+Use the name in the project's `CLAUDE.md` or the cooldown gate's
+failure message. CI reads the maintainer-set repository variable
 of that name (Settings, then Variables).
 
 **`cargo update` interaction.** The gate checks *every*
@@ -739,8 +739,7 @@ compromised) transitive release slips in. The recommended
 workflow: run the update, then either wait out the cooldown
 before committing, or, once you've reviewed the flagged
 versions, bulk-approve them: one `.dep-age-allow` line each,
-landed first as above (for the local run before then,
-`RUSTBASE_DEP_AGE_ALLOW=a@1.2.3,b@4.5.6,... cargo xtask
-validate`). Prefer scoped updates (`cargo update -p <crate>`)
+landed first as above. Use the project's cooldown allowance variable
+for the local validation run. Prefer scoped updates (`cargo update -p <crate>`)
 over a blanket `cargo update` so the flagged set stays small
 and reviewable.
