@@ -152,7 +152,13 @@ test('pinned consumer entry points resolve to shared instructions', {
       if (!name.endsWith('.md')) continue;
       const source = readFileSync(join(root, dir, name), 'utf8');
       const pinned = `.rustbase/${dir}/${name}`;
-      if (!source.includes(`\`${pinned}\``)) continue;
+      const hasPinnedSource = source.split('\n').some((line) =>
+        line.startsWith('Read ') && line.includes('`.rustbase/'));
+      if (!hasPinnedSource) continue;
+      assert.ok(
+        source.includes(`\`${pinned}\``),
+        `expected ${pinned} in ${dir}/${name}`,
+      );
       assert.match(readFileSync(join(root, pinned), 'utf8'), /^---\n/);
       count += 1;
     }
