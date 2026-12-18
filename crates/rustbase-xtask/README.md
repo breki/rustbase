@@ -24,16 +24,19 @@ rustbase-xtask = { version = "0.2", features = ["clap"] }
 ```
 
 ```rust,ignore
-use rustbase_xtask::{Config, cli, step};
+use rustbase_xtask::{Config, cli, validate};
 
 // What differs between projects: names, paths, thresholds.
 let cfg = Config::for_project("my-app", workspace_root);
 
 // The library's subcommands, flattened into your own clap CLI and
 // run with `cli::run(cmd, &cfg)`.
-// `validate`: the standard gates in order, plus your own steps
-// placed with `step::insert_after`, run by `step::run_all`.
-let steps = step::standard(&cfg, check_only);
+// Keep the project's `validate` CLI and delegate the pipeline.
+validate::run(&cfg, validate::Plan {
+    check: check_only,
+    skip: &skip,
+    ..validate::Plan::default()
+})?;
 ```
 
 The `clap` feature enables `cli`; leave it out if you write your own
@@ -41,10 +44,33 @@ CLI. The `frontend` feature (off by default) adds `frontend`: four
 gates running the project's npm scripts in `Config::frontend_dir` --
 `format` (or `format:check`, the read-only run under `--check`),
 `check`, `dupes` and `test`, so the project defines all five -- for
-`validate` to place after Deny (`frontend::steps`), and their
+`validate` to run after Deny, and their
 `frontend-*` subcommands. The template's
 [`xtask/`](https://github.com/breki/rustbase/tree/main/xtask) is the
 reference wiring.
+
+Pass the project's extra gates in `Plan::after_fmt` and omit
+inapplicable standard gates with `Plan::excluded`. With
+`project-checks`, `module_size::check` accepts per-language limits
+and workspace-relative exclusions. The `lint` module checks clock
+reads, mirrored Rust and TypeScript constants, and npm lockfile
+integrity using paths and rules supplied by the consuming project.
+
+The `template-tools` feature exposes `feedback-add` and
+`sync-candidates` through the flattened CLI. Both operate on the
+consuming workspace. For `feedback-add`, the feedback file needs
+the template's Open divergences, Resolved, and Suggestions to
+flow back to the template headings. A project with older dated
+entries can add those headings above its existing history.
+Fetch the template's branch as `template/main`
+before running `sync-candidates`. Rustbase's own xtask records and
+compares reviewed downstream feedback using `backfeed-record`
+and `backfeed-diff`.
+
+The `clean-cache` and `whoholds` features expose their matching CLI
+commands. `browser-shot` exposes `shot::shot` for projects with
+Node and Playwright installed. Pass it the Playwright workspace,
+screenshot output directory, and origin of the running dev server.
 
 ## Licence
 

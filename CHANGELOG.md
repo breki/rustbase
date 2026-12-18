@@ -17,6 +17,8 @@ and this project adheres to
 - Add a downstream adoption workflow for shared agent tooling and Rustbase
   crates, plus portable handoff, documentation audit, backlog report, and Codex
   setup skills.
+- Expose shared downstream xtask validation, source checks, screenshots, cache
+  and process helpers, and template feedback and sync commands.
 
 ### Changed
 

@@ -23,6 +23,8 @@ pub mod canon;
 pub mod cargo_test;
 pub mod changelog;
 pub mod check;
+#[cfg(feature = "clean-cache")]
+pub mod clean_cache;
 #[cfg(feature = "clap")]
 pub mod cli;
 pub mod clippy;
@@ -32,22 +34,35 @@ pub mod deny;
 pub mod dep_age;
 pub mod doc;
 pub mod dupes;
+#[cfg(feature = "template-tools")]
+pub mod feedback;
 pub mod fmt;
 #[cfg(feature = "frontend")]
 pub mod frontend;
 pub mod licenses;
+#[cfg(feature = "project-checks")]
+pub mod lint;
 #[doc(hidden)]
 pub mod markdown;
+#[cfg(feature = "project-checks")]
+pub mod module_size;
 mod process;
 pub mod records;
 pub mod scripts;
+#[cfg(feature = "browser-shot")]
+pub mod shot;
 pub mod step;
+#[cfg(feature = "template-tools")]
+pub mod sync;
 pub mod tag_signature;
 pub mod tee;
 #[doc(hidden)]
 pub mod text;
 pub mod todo;
+pub mod validate;
 pub mod version_sync;
+#[cfg(feature = "whoholds")]
+pub mod whoholds;
 
 /// The project's `xtask` package, left out of the coverage and
 /// duplication measurements: a binary of glue around this library.

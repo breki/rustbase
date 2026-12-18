@@ -565,14 +565,12 @@ A shared gate goes into the library's list,
 also fixes the order, and its subcommand into `cli::LibCommand`
 (`crates/rustbase-xtask/src/cli.rs`), which `xtask`'s
 `XCommand` flattens in. A shared gate behind a library feature
-stays out of that list: it offers its own `steps()`, which the
-project places, as `xtask/src/validate.rs` places
-`frontend::steps` after Deny. A project's own gate is a `step()`
-function in its own `xtask` module returning a `Step`
-(`Step::new(name, cmd, closure)`), with its own `XCommand`
-variant; `xtask/src/validate.rs` places it with
-`step::insert_after(&mut steps, step::names::DENY, [...])`, after
-Deny for a static gate. An optional gate also takes
+stays out of that list. The shared validation runner places
+`frontend::steps` after Deny when the frontend feature is on.
+A project's own gate returns a `Step`
+(`Step::new(name, cmd, closure)`). Its `XCommand` variant
+runs the gate directly and `validate::Plan::after_fmt` places
+it in validation. An optional gate also takes
 `#[cfg(feature = "<name>")]` in each place that names it:
 
 - the feature in `[features]` of `xtask/Cargo.toml`;

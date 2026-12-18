@@ -2,8 +2,6 @@
 // declared in `Cargo.toml`.
 #[cfg(feature = "template-tools")]
 mod backfeed;
-#[cfg(feature = "clean-cache")]
-mod clean_cache;
 #[cfg(feature = "deploy")]
 mod deploy;
 #[cfg(feature = "deploy")]
@@ -14,11 +12,7 @@ mod deploy_guard;
 mod deploy_remote;
 #[cfg(feature = "deploy")]
 mod deploy_setup;
-#[cfg(feature = "template-tools")]
-mod feedback;
 mod helpers;
-#[cfg(feature = "template-tools")]
-mod sync;
 mod validate;
 
 use clap::{Parser, Subcommand};
@@ -61,10 +55,6 @@ enum XCommand {
     /// One-time remote provisioning (user, dirs, service)
     #[cfg(feature = "deploy")]
     DeploySetup,
-    /// Empty `target/{debug,release}/incremental/` while
-    /// keeping the dirs themselves (manual invocation only)
-    #[cfg(feature = "clean-cache")]
-    CleanCache,
     /// Print a downstream's template-feedback entries on or
     /// after its backfeed-ledger watermark (the `/template-
     /// backfeed` delta; requires the downstream path)
@@ -96,29 +86,6 @@ enum XCommand {
         #[arg(long)]
         name: Option<String>,
     },
-    /// Append an entry to `docs/developer/template-feedback.md`
-    /// with a minted `tf-<date>-<slug>` ID (body from
-    /// `--body-file` or stdin)
-    #[cfg(feature = "template-tools")]
-    FeedbackAdd {
-        /// Which lifecycle section to add the entry to
-        #[arg(long, value_enum)]
-        section: feedback::FeedbackSection,
-        /// Entry title (also drives the ID slug)
-        #[arg(long)]
-        title: String,
-        /// Read the entry body from this file (default: stdin)
-        #[arg(long)]
-        body_file: Option<String>,
-    },
-    /// Print the categorized `/template-sync` file delta from
-    /// `<last-synced>` to `template/main`, minus the never-sync
-    /// bookkeeping set (requires git + a fetched `template/main`)
-    #[cfg(feature = "template-tools")]
-    SyncCandidates {
-        /// The `last-synced` SHA from `.template-sync.toml`
-        last_synced: String,
-    },
 }
 
 fn main() {
@@ -131,8 +98,6 @@ fn main() {
         XCommand::Deploy => deploy::deploy(),
         #[cfg(feature = "deploy")]
         XCommand::DeploySetup => deploy_setup::deploy_setup(),
-        #[cfg(feature = "clean-cache")]
-        XCommand::CleanCache => clean_cache::clean_cache(),
         #[cfg(feature = "template-tools")]
         XCommand::BackfeedDiff {
             downstream_path,
@@ -150,16 +115,6 @@ fn main() {
             head.as_deref(),
             name.as_deref(),
         ),
-        #[cfg(feature = "template-tools")]
-        XCommand::FeedbackAdd {
-            section,
-            title,
-            body_file,
-        } => feedback::feedback_add(section, &title, body_file.as_deref()),
-        #[cfg(feature = "template-tools")]
-        XCommand::SyncCandidates { last_synced } => {
-            sync::sync_candidates(&last_synced)
-        }
     };
 
     if let Err(e) = result {

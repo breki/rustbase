@@ -27,6 +27,14 @@ use crate::{
 #[derive(Debug, Subcommand)]
 #[non_exhaustive]
 pub enum LibCommand {
+    /// Optional workspace utilities.
+    #[cfg(any(
+        feature = "template-tools",
+        feature = "clean-cache",
+        feature = "whoholds"
+    ))]
+    #[command(flatten)]
+    Workspace(WorkspaceCommand),
     /// Type-check all targets (compiles tests, runs none)
     Check,
     /// Check the claims canon prose makes (paths, cross-refs,
@@ -222,13 +230,17 @@ pub enum TodoAction {
 /// The command's failure, as the one report to print.
 pub fn run(cmd: LibCommand, cfg: &Config) -> Result<(), String> {
     match cmd {
+        #[cfg(any(
+            feature = "template-tools",
+            feature = "clean-cache",
+            feature = "whoholds"
+        ))]
+        LibCommand::Workspace(cmd) => run_workspace(&cmd, cfg)?,
         LibCommand::Check => {
             check::check(cfg).map_err(|f| f.report(STANDALONE_LINES))?;
             println!("Check OK");
         }
-        LibCommand::CanonCheck => {
-            println!("Canon OK ({})", canon::check(cfg)?);
-        }
+        LibCommand::CanonCheck => println!("Canon OK ({})", canon::check(cfg)?),
         LibCommand::RecordsCheck => {
             println!("Records OK ({})", records::check(cfg)?);
         }
@@ -265,17 +277,8 @@ pub fn run(cmd: LibCommand, cfg: &Config) -> Result<(), String> {
         LibCommand::Dupes => {
             println!("Duplication OK ({})", dupes::check(cfg)?);
         }
-        // Run by hand, so an audit that could not finish fails.
-        LibCommand::Audit => {
-            let npm = cfg.npm_dir();
-            println!(
-                "Audit OK ({})",
-                audit::check(cfg, npm.as_deref(), Strictness::Fail)?
-            );
-        }
-        LibCommand::Deny => {
-            println!("Deny OK ({})", deny::check(cfg)?);
-        }
+        LibCommand::Audit => run_audit(cfg)?,
+        LibCommand::Deny => println!("Deny OK ({})", deny::check(cfg)?),
         #[cfg(feature = "frontend")]
         LibCommand::Frontend(c) => run_frontend(&c, cfg)?,
         LibCommand::DepAge {
@@ -320,6 +323,89 @@ pub fn run(cmd: LibCommand, cfg: &Config) -> Result<(), String> {
         LibCommand::Todo { action } => run_todo(action, cfg)?,
     }
     Ok(())
+}
+
+// A standalone audit fails if it cannot finish.
+fn run_audit(cfg: &Config) -> Result<(), String> {
+    let npm = cfg.npm_dir();
+    println!(
+        "Audit OK ({})",
+        audit::check(cfg, npm.as_deref(), Strictness::Fail)?
+    );
+    Ok(())
+}
+
+/// Workspace utilities selected by optional Cargo features.
+#[cfg(any(
+    feature = "template-tools",
+    feature = "clean-cache",
+    feature = "whoholds"
+))]
+#[derive(Debug, Subcommand)]
+#[non_exhaustive]
+pub enum WorkspaceCommand {
+    /// Append a dated entry to this project's template feedback file
+    #[cfg(feature = "template-tools")]
+    FeedbackAdd {
+        /// Section in the feedback file
+        #[arg(long, value_enum)]
+        section: crate::feedback::FeedbackSection,
+        /// Entry title, used to derive its ID
+        #[arg(long)]
+        title: String,
+        /// Read the body here instead of stdin
+        #[arg(long)]
+        body_file: Option<String>,
+    },
+    /// List template changes since this project's last sync
+    #[cfg(feature = "template-tools")]
+    SyncCandidates {
+        /// Last synced commit from `.template-sync.toml`
+        last_synced: String,
+    },
+    /// Clear the default target directory's incremental caches
+    #[cfg(feature = "clean-cache")]
+    CleanCache,
+    /// Find processes using a path (Windows matches command lines)
+    #[cfg(feature = "whoholds")]
+    Whoholds {
+        /// File or directory to inspect, relative to the caller
+        path: std::path::PathBuf,
+    },
+}
+
+#[cfg(any(
+    feature = "template-tools",
+    feature = "clean-cache",
+    feature = "whoholds"
+))]
+fn run_workspace(
+    cmd: &WorkspaceCommand,
+    #[allow(unused_variables)] cfg: &Config,
+) -> Result<(), String> {
+    match cmd {
+        #[cfg(feature = "template-tools")]
+        WorkspaceCommand::FeedbackAdd {
+            section,
+            title,
+            body_file,
+        } => crate::feedback::feedback_add(
+            &cfg.root,
+            *section,
+            title,
+            body_file.as_deref(),
+        ),
+        #[cfg(feature = "template-tools")]
+        WorkspaceCommand::SyncCandidates { last_synced } => {
+            crate::sync::sync_candidates(&cfg.root, last_synced)
+        }
+        #[cfg(feature = "clean-cache")]
+        WorkspaceCommand::CleanCache => {
+            crate::clean_cache::clean_cache(&cfg.root)
+        }
+        #[cfg(feature = "whoholds")]
+        WorkspaceCommand::Whoholds { path } => crate::whoholds::whoholds(path),
+    }
 }
 
 /// `changelog <action>`.
