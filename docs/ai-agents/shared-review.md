@@ -4,6 +4,24 @@ The pilot pins a Rustbase checkout at `.rustbase/` with a Git submodule.
 Run `git submodule update --init .rustbase` from the downstream
 repository after cloning or changing its pin.
 
+For the first enrollment, add the canonical remote after approving the
+preview, check out the agreed Rustbase commit in the submodule, and
+record that gitlink in the consuming project.
+
+```bash
+git submodule add --name rustbase-agent-tooling \
+  https://github.com/breki/rustbase.git .rustbase
+```
+
+The consumer can check `git submodule status -- .rustbase` before using
+shared instructions or hooks. A leading space means the checkout matches
+the recorded pin. A missing entry, a failure, or another status prefix
+requires repairing the checkout before the shared workflow runs.
+
+Use `/rustbase-adopt` to decide what should use the pin and what stays
+with the downstream. The same workflow audits published crate adoption
+and records candidates for future shared code.
+
 The project keeps one review timing name in `.rustbase-review` and
 its own verification requirements in its project instructions.
 Rustbase owns the timing definitions and the review procedure. A pin

@@ -7,7 +7,7 @@ There is no model pin or repository override of your approval policy.
 
 ## Project workflows
 
-Codex discovers the 22 adapters in `.agents/skills/`. Type `$` to
+Codex discovers the project skills in `.agents/skills/`. Type `$` to
 select one, or use `/skills` in Codex CLI. For example:
 
 ```text
@@ -25,6 +25,11 @@ invocation; architecture and web development skills can also activate
 when relevant. The adapters read the original workflow files, including
 any referenced procedures, so edits to shared instructions apply to both
 agents. Arguments come from the user's invocation.
+
+Use `$rustbase-adopt` for a downstream workflow and crate inventory.
+Use the Codex-only `$claude-to-codex` skill to add Codex to a Claude
+repository. `$handoff`, `$docs-audit`, and `$backlog-report` use the
+consuming project’s own state, documentation scope, and backlog.
 
 Use `$review` for the project's snapshot-based review workflow. Codex's
 built-in `/review` is a separate feature. `$review` uses the `artisan`,

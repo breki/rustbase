@@ -14,6 +14,9 @@ and this project adheres to
 
 - Selectable review timing for shared agent workflows. Downstream projects can
   opt into review before commit, after commit, or before release.
+- Add a downstream adoption workflow for shared agent tooling and Rustbase
+  crates, plus portable handoff, documentation audit, backlog report, and Codex
+  setup skills.
 
 ### Changed
 

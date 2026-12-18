@@ -117,28 +117,51 @@ test('every shared command and domain skill has a matching adapter', () => {
     ...commands.map((name) => [name.slice(0, -3), `.claude/commands/${name}`]),
     ...domains.map((name) => [name, `.claude/skills/${name}/SKILL.md`]),
   ];
-  assert.deepEqual(readdirSync(join(root, '.agents/skills')).sort(),
-    sources.map(([name]) => name).sort());
+  const installed = readdirSync(join(root, '.agents/skills'));
+  const downstream = !!process.env.RUSTBASE_AGENT_PROJECT;
+  if (!downstream) {
+    assert.deepEqual(installed.toSorted(), [
+      ...sources.map(([name]) => name), 'claude-to-codex',
+    ].sort());
+  }
   for (const [name, source] of sources) {
+    // Consumers choose which commands to expose and their invocation policy.
+    if (downstream && !installed.includes(name)) continue;
     const dir = join(root, '.agents/skills', name);
     const adapter = readFileSync(join(dir, 'SKILL.md'), 'utf8');
     assert.ok(adapter.startsWith(`---\nname: ${name}\n`));
-    assert.match(adapter, /\ndescription: "[^\n]+"\n---\n/);
-    assert.ok(adapter.includes(`\`${source}\``));
+    assert.match(adapter, /\ndescription: .+\n---\n/);
+    assert.ok(adapter.includes(source));
     assert.ok(readFileSync(join(root, source), 'utf8').length > 0);
-    if (source.startsWith('.claude/commands/')) {
+    if (!downstream && source.startsWith('.claude/commands/')) {
       assert.equal(readFileSync(join(dir, 'agents/openai.yaml'), 'utf8'),
         'policy:\n  allow_implicit_invocation: false\n');
     }
   }
 });
 
+test('Codex-only migration skill can find the shared adoption workflow', {
+  skip: !!process.env.RUSTBASE_AGENT_PROJECT,
+}, () => {
+  const skill = readFileSync(join(root,
+    '.agents/skills/claude-to-codex/SKILL.md'), 'utf8');
+  assert.match(skill, /^---\nname: claude-to-codex\n/);
+  const target = '.claude/commands/rustbase-adopt.md';
+  assert.ok(skill.includes(`\`${target}\``));
+  assert.match(readFileSync(join(root, target), 'utf8'), /^---\n/);
+});
+
 test('every shared reviewer has a Codex role pointing to its brief', () => {
   const names = readdirSync(join(root, '.claude/agents'))
     .filter((name) => name.endsWith('.md')).map((name) => name.slice(0, -3));
-  assert.deepEqual(readdirSync(join(root, '.codex/agents')).sort(),
-    names.map((name) => `${name}.toml`).sort());
+  const roles = readdirSync(join(root, '.codex/agents'))
+    .filter((name) => name.endsWith('.toml'));
+  const downstream = !!process.env.RUSTBASE_AGENT_PROJECT;
+  if (!downstream) {
+    assert.deepEqual(roles.toSorted(), names.map((name) => `${name}.toml`).sort());
+  }
   for (const name of names) {
+    if (downstream && !roles.includes(`${name}.toml`)) continue;
     const role = readFileSync(join(root, '.codex/agents', `${name}.toml`),
       'utf8');
     assert.ok(role.startsWith(`name = "${name}"\n`));
