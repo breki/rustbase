@@ -12,6 +12,22 @@ and this project adheres to
 
 ### Added
 
+- Selectable review timing for shared agent workflows. Downstream projects can
+  opt into review before commit, after commit, or before release.
+
+### Changed
+
+- Centralize shared agent canon, workflows, reviewer briefs, and Stop hooks for
+  downstream projects that pin Rustbase.
+
+### Fixed
+
+### Removed
+
+## [0.19.0] - 2026-12-17
+
+### Added
+
 - `release.yml` can be started by hand (Actions, Release, Run workflow) on any
   branch, so its coverage, duplication and audit gates run before a tag, and
   again after the coverage gate's intermittent failure (#81). In this template,
@@ -37,6 +53,17 @@ and this project adheres to
   no longer skips checks for modified Rust files.
 - `cargo xtask` uses the active Git worktree when checkouts share a build
   directory.
+- Upgrade `serde_json` to 1.0.157 for RUSTSEC-2026-0649, RUSTSEC-2026-0650, and
+  RUSTSEC-2026-0659.
+- Upgrade frontend dependencies for security advisories: Vite 8.1.7
+  (GHSA-p4f5-76q4-ffq7), cross-spawn 7.1.2 (GHSA-ghv9-86vm-4v8m,
+  GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f), semver 7.8.6 (GHSA-rfgr-cjwv-66j6),
+  and minimatch 11.0.10 (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4) with ESLint
+  10.15.0 and @typescript-eslint/parser 8.73.0.
+- Update the frontend undici override to 7.30.1 for GHSA-4qv8-2p9j-2685,
+  GHSA-f72v-6w45-q472, GHSA-xjj6-f33q-929c, GHSA-4w7w-5xrc-9h26,
+  GHSA-2m5v-pch6-74hx, GHSA-qrxm-fqhp-jwvm, GHSA-9fm3-97px-rjf6, and
+  GHSA-55wc-3pg8-fjw6.
 
 ### Removed
 

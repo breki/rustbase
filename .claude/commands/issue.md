@@ -130,7 +130,7 @@ CI lints with the newest Clippy, and a lint added since your last
 update fails there and nowhere else.
 
 Then run `cargo xtask validate`; `CLAUDE.md` under **Definition
-of Done** lists its gates. A UI change also needs the browser
+of Done** lists its gates. A UI change also needs the project's UI
 check `validate` cannot do.
 
 Then write down what you could not exercise -- another platform,

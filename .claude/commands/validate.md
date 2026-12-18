@@ -7,10 +7,9 @@ Run the full validation pipeline with concise output.
 
 ## Usage
 
-`/validate` -- run every gate listed under **Definition of Done**
-in `CLAUDE.md`, in the order `step::standard`
-(`crates/rustbase-xtask/src/step.rs`) gives, with the frontend
-gates `xtask/src/validate.rs` inserts after Deny
+`/validate` -- run the gates configured by the project's
+`xtask` and described under **Definition of Done** in its
+`CLAUDE.md`. Optional gates run when the project enables them.
 
 `/validate --skip <gate>` -- leave a gate out, by its subcommand
 (`coverage`, `dupes`, `test`, `frontend-test`, ...) or its name,
@@ -28,7 +27,8 @@ xtask's tests in the Test gate and every other crate's in Coverage):
 - `--skip coverage --skip test` -- none
 - `--skip test` -- every crate's but xtask's, in Coverage
 
-The frontend tests are their own gate, `frontend-test`. Run alone, it
+In a web workspace, the frontend tests have their own gate,
+`frontend-test`. Run alone, it
 takes path filters: `cargo xtask frontend-test <filters>` runs only the
 test files whose path contains one; vitest options go after `--`
 (`cargo xtask frontend-test -- -t <name>`). Given filters or options,

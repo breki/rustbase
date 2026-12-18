@@ -16,11 +16,10 @@ content from the conversation so far).
 
 The canonical structure — type scale, palette tokens, dual theming,
 and every component's CSS — is
-**`docs/ai-agents/html-report-template.html`**. That file is the
-single source of truth; this command orchestrates it. Do NOT rely on
-any external design skill: everything needed to build and resize a
-report is committed in this repository. Read the template first, copy
-it, then swap palette + content while keeping the STRUCTURE.
+**`docs/ai-agents/html-report-template.html`** in the Rustbase checkout
+that supplies this workflow. Read it there, copy its structure, and
+use the consuming project's name in the title and footer. Write the
+report to the consuming project's local output location.
 
 ## Hard rules
 
@@ -61,7 +60,7 @@ it, then swap palette + content while keeping the STRUCTURE.
 
 ## Workflow
 
-1. **Read the template:** `docs/ai-agents/html-report-template.html`.
+1. **Read the template** from the Rustbase checkout for this workflow.
    It carries the token system and component shells with inline
    comments.
 2. **Gather content:** pull from the conversation, `Read` a named

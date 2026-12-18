@@ -1,15 +1,16 @@
 ---
 description: Cut a SemVer release from accumulated [Unreleased] CHANGELOG entries
-allowed-tools: Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git add:*), Bash(git commit:*), Bash(git tag:*), Bash(git describe:*), Bash(cargo xtask validate*), Bash(cargo -q xtask validate*), Bash(cargo xtask audit*), Bash(cargo -q xtask audit*), Bash(cargo clippy:*), Bash(rustc -vV), Bash(rustup target list:*), Bash(rustup target add:*), Bash(cargo update:*), Bash(cargo xtask changelog*), Bash(cargo -q xtask changelog*), Bash(cargo xtask version-sync*), Bash(cargo -q xtask version-sync*), Bash(cargo xtask verify-release-tag*), Bash(cargo -q xtask verify-release-tag*), Bash(git ls-files:*), Read, Edit, AskUserQuestion
+allowed-tools: Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git add:*), Bash(git commit:*), Bash(git tag:*), Bash(git describe:*), Bash(cargo xtask validate*), Bash(cargo -q xtask validate*), Bash(cargo xtask audit*), Bash(cargo -q xtask audit*), Bash(cargo clippy:*), Bash(rustc -vV), Bash(rustup target list:*), Bash(rustup target add:*), Bash(cargo update:*), Bash(cargo xtask changelog*), Bash(cargo -q xtask changelog*), Bash(cargo xtask version-sync*), Bash(cargo -q xtask version-sync*), Bash(cargo xtask verify-release-tag*), Bash(cargo -q xtask verify-release-tag*), Bash(git ls-files:*), Read, Edit, AskUserQuestion, Skill(review)
 ---
 
 Cut a SemVer release: bump the version, promote the
 `[Unreleased]` block in `CHANGELOG.md` to a dated release
 section, validate, commit, and tag.
 
-`/release` is the prerequisite for `cargo xtask deploy` --
-the deploy task refuses to ship a `HEAD` that is not on a
-`vX.Y.Z` tag matching `Cargo.toml`.
+Read the release settings in the project's `CLAUDE.md` before starting.
+They specify the primary package, its manifest, the claimed lint
+targets, and whether the project deploys or tags source releases.
+Resolve all paths and run all checks in the releasing project.
 
 ## Usage
 
@@ -25,7 +26,7 @@ the deploy task refuses to ship a `HEAD` that is not on a
 1. **Check working tree is clean** -- Run `git status`.
    Refuse if there are any unstaged, uncommitted or
    untracked changes: the later steps dirty
-   `crates/rustbase/Cargo.toml`, `Cargo.lock`,
+   the primary manifest, `Cargo.lock`,
    `CHANGELOG.md` and the docs `version-sync` rewrites, and
    nothing else may ride along. A retry after a release that
    failed before step 9's commit starts from a clean tree
@@ -45,17 +46,15 @@ the deploy task refuses to ship a `HEAD` that is not on a
    `cargo -q xtask changelog infer-bump`, even when a level was
    passed: it fails with "nothing to release" when
    `[Unreleased]` holds no bullet, and then abort. Reason: a
-   release with no user-visible changes is a deploy in
-   disguise; if the user wants to ship the same version with
-   no changes, they should just `cargo xtask deploy` (which
-   will pass the tag check on the existing tag).
+   release with no user-visible changes has nothing to record.
+   Use the existing tag to rebuild or deploy the same version.
 
    One exception, checked only when the abort happens: if
    `HEAD` is a `release: vX.Y.Z` commit (`git log -1`) that
    `git describe --exact-match --match 'v*' HEAD` finds no
    tag on, an earlier run stopped at step 10. Say instead
-   that the release commit has no tag, so deploy refuses it,
-   and point to step 10's hand finish.
+   that the release commit has no tag and point to step 10's
+   hand finish.
 
 3. **Determine the bump:**
    - If the user passed `major` / `minor` / `patch`, use
@@ -76,19 +75,22 @@ the deploy task refuses to ship a `HEAD` that is not on a
      levels, and "Abort".
 
 4. **Compute the new version:**
-   - Read the current version from
-     `crates/rustbase/Cargo.toml`.
+   - Read `.claude/review-policy.md` from the same Rustbase checkout
+     as this command. Resolve the releasing project's policy and run
+     any required before-release review before proceeding.
+   - Read the current version from the primary manifest identified
+     in the project's release settings.
    - Apply the bump (major: `X+1.0.0`; minor: `X.Y+1.0`;
      patch: `X.Y.Z+1`).
    - Today's date in ISO format (`YYYY-MM-DD`) -- the date in
      your session context; ask the operator if there is none.
      Do not hardcode it.
 
-5. **Edit `crates/rustbase/Cargo.toml`** -- update the
+5. **Edit the primary manifest** -- update its
    `version = "X.Y.Z"` line.
 
 6. **Sync `Cargo.lock` and the docs' version** -- run
-   `cargo update -p rustbase`
+   `cargo update -p <primary-package>`
    (updates only that package's entry). Do **not** use
    `cargo generate-lockfile` -- it refreshes every
    transitive dependency, folding an unrelated
@@ -132,16 +134,9 @@ the deploy task refuses to ship a `HEAD` that is not on a
      fails, abort and tell the user what failed; do not
      commit a broken release.
    - **Cross-platform clippy.** `validate` lints only the
-     platform you are on, but the template claims Windows,
-     Linux and macOS as first-class. A release cut after a
-     green local `validate` can still fail CI on the two
-     platforms nobody checked -- so lint the claimed
-     platforms **other than the host** before the tag, not
-     after. The claimed set is `x86_64-pc-windows-msvc`,
-     `x86_64-unknown-linux-gnu` and `aarch64-apple-darwin`;
-     do not iterate over every installed target (a `wasm32`
-     or embedded target installed for another project would
-     fail on this workspace). `rustc -vV` prints the host on
+     platform you are on. Lint the targets named by the project's
+     release settings **other than the host** before tagging.
+     Ignore installed targets outside that set. `rustc -vV` prints the host on
      its `host:` line, and `rustup target list --installed`
      shows which claimed targets are present. For each:
      ```bash
@@ -170,7 +165,7 @@ the deploy task refuses to ship a `HEAD` that is not on a
      included) can catch it. Abort if it fails.
 
 9. **Stage and commit:**
-   - Stage `crates/rustbase/Cargo.toml`, `Cargo.lock`,
+   - Stage the primary manifest, `Cargo.lock`,
      `CHANGELOG.md` and the files `version-sync` listed as
      having a sentinel (and nothing else). If `git status`
      shows one of those as untracked, stop and ask the
@@ -195,9 +190,9 @@ the deploy task refuses to ship a `HEAD` that is not on a
      ```
 
 10. **Tag** -- the tag must be **annotated**, never
-    lightweight (`git tag vX.Y.Z`): the deploy guard runs
-    `git describe --exact-match --match 'v*' HEAD`, which
-    only sees annotated tags by default. Whether it is also
+    lightweight (`git tag vX.Y.Z`): the release identification
+    command `git describe --exact-match --match 'v*' HEAD` sees
+    annotated tags by default. Whether it is also
     signed depends on one file. `git ls-files
     .github/release-signers` prints that path when the
     project tracks a list of keys allowed to sign releases,
@@ -251,10 +246,8 @@ the deploy task refuses to ship a `HEAD` that is not on a
     - The CHANGELOG bullets that were released
     - The targets the cross-platform clippy linted, so a
       platform that was never checked is visible
-    - "Next: `cargo xtask deploy` will now accept this
-      HEAD." (or "Push with `git push && git push
-      --tags`" if appropriate). After a step-10 failure,
-      say instead that the release commit has no tag yet,
+    - Give the next step from the project's release settings.
+      After a step-10 failure, say that the release commit has no tag yet,
       so deploy refuses it, and how to finish (step 10).
 
     This command has no `git push` grant, deliberately: the

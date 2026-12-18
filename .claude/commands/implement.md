@@ -94,8 +94,9 @@ particular:
   Development" for the full rule.
 - **Test level -- prefer the cheapest that proves
   the behaviour.** Rust unit tests for library
-  logic, integration tests for CLI behaviour,
-  Vitest unit/component tests for frontend logic.
+  logic and integration tests for CLI behaviour. For native
+  UI work, follow the project's application test guidance.
+  Use Vitest unit/component tests for web frontend logic.
   Reach for a Playwright E2E test only when the
   behaviour genuinely requires a real browser:
   full-page navigation, multi-route flows, real
@@ -152,26 +153,16 @@ particular:
    live work only; the commit and git history record what
    shipped.
 
-5. Verify the change manually. For UI / API
-   changes, exercise the feature in a browser (run
-   the backend + frontend dev servers; see
-   `CLAUDE.md` "Frontend Development"). For
-   deployment-affecting changes consider running
-   `cargo xtask deploy` against a staging target.
+5. Verify the change manually using the project's Definition of Done.
+   Exercise web UI or API changes through the browser or API harness
+   and native UI changes in the application. For deployment-affecting
+   changes, follow the project's staging guidance when available.
 
-6. **Review, if you want the work hardened.** Run
-   `/review` before committing; it is a separate
-   process from `/commit` (see `CLAUDE.md` under
-   **Reviewing is its own process**). It comes after
-   step 5 on purpose: verification can reshape the
-   design, and reviewers should not read code that is
-   about to change. Reshaping is likely with inference /
-   heuristic logic, open clarifying questions, user data the agent
-   has not seen, or an undo / inverse /
-   optimistic-concurrency path -- a shape an adversarial
-   review routinely overturns, because it looks right
-   for the simple case and breaks the recurring or
-   concurrent one.
+6. **Review at the project's selected point.** Read
+   `.claude/review-policy.md` from the same Rustbase checkout as
+   this command. For a before-commit or after-commit policy, let
+   `/commit` run the required review. A before-release policy runs
+   at release time. A manual review can run now if requested.
 
 7. Commit with `/commit`.
 

@@ -14,6 +14,11 @@ overrides.
 This command upgrades dependencies and hands off to
 `/commit`. It never bumps the project's own version.
 
+Work in the consuming project. Check its manifests and documented
+capabilities before choosing an ecosystem. Skip the frontend phase
+when there is no frontend package. Use the cooldown environment
+variable named by that project's `cargo xtask dep-age-check` output.
+
 ## Instructions
 
 ### 1. Preconditions
@@ -31,7 +36,7 @@ Read-only, both ecosystems:
 
 - Rust: `cargo update --dry-run` (lists within-semver bumps;
   major bumps need a manifest edit and are not shown).
-- Frontend: `npm --prefix frontend outdated` (columns:
+- Frontend, when present: `npm --prefix frontend outdated` (columns:
   Current / Wanted / Latest). `Wanted` is within-semver;
   `Latest` may be a major bump.
 
@@ -154,8 +159,9 @@ brand-new major), **do not** silently drop it:
   leave `.dep-age-allow` out of the step-8 commit, and hand the
   operator the lines to land first as their own commit, pushed or
   merged. An uncommitted line waives nothing, so step 7 runs with
-  the same pins in `RUSTBASE_DEP_AGE_ALLOW=pkg@ver[,...]`. Never
-  add an allow entry without that stated reason.
+  the same comma-separated pins in the consuming project's cooldown
+  allowance variable. Use the exact name from its settings or gate
+  output. Add an allow entry only with that stated reason.
 - **Audit vs cooldown.** `npm audit fix` and a fresh RUSTSEC
   fix both want the *newest* version, which is usually still
   in the cooldown. Pin each vulnerable package to the
@@ -167,8 +173,8 @@ brand-new major), **do not** silently drop it:
 ### 7. Verify
 
 Run `cargo -q xtask validate` (all gates, including `audit` and
-`dep-age-check`), with `RUSTBASE_DEP_AGE_ALLOW` set to any pins
-step 6 approved. If a major bump broke a gate
+`dep-age-check`), with the consuming project's cooldown allowance
+variable set to any pins step 6 approved. If a major bump broke a gate
 (`svelte-check` under a TypeScript major is the usual
 suspect), either back that one bump out to its previous
 version or surface the failure to the user -- do not
