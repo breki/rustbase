@@ -109,9 +109,8 @@ branch first, as their own commit, pushed or merged. An edited file
 on this branch would be committed with the upgrade, the order the
 gate refuses. Until the line is committed it waives
 nothing, so the local run in step 3 passes the same pins in the
-cooldown's allow variable: `RUSTBASE_DEP_AGE_ALLOW` here, renamed
-`<NAME>_DEP_AGE_ALLOW` in a derived project (the gate's failure
-hint prints the real name).
+cooldown allowance variable for the consuming project. Use the exact
+name in its settings or the cooldown gate's failure hint.
 
 Waive only a genuine security fix from the package's own upstream,
 since step 3 builds and runs it: check that the advisory names this
@@ -124,14 +123,10 @@ asks for it.
 
 ### 3. Verify
 
-```bash
-RUSTBASE_DEP_AGE_ALLOW=<pins> cargo -q xtask validate   # step 2's variable
-cargo -q xtask audit
-```
-
-The first line asks the operator's approval every time (no grant
-covers a command that starts with a variable): approving it is
-where the waived pins are accepted, so leave it that way.
+Run `cargo -q xtask validate`. If step 2 approved any fresh fixes,
+set the consuming project's cooldown allowance variable to those pins
+for this command. Request approval for the command with that assignment.
+Then run `cargo -q xtask audit`.
 
 The audit must report no vulnerability. If one remains (a
 transitive dependency with no patched version, an advisory with no

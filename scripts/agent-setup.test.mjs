@@ -21,6 +21,8 @@ function fixture(t) {
   writeFileSync(join(bin, 'git'), `#!/usr/bin/env bash
 if [[ "$1" == rev-parse ]]; then
   printf '%s\\n' "$TEST_ROOT"
+elif [[ "$1" == submodule && "$2" == status ]]; then
+  printf '%s\\n' "$TEST_PIN_STATUS"
 elif [[ "$1" == diff && "$TEST_CHANGED" == yes ]]; then
   printf 'crates/example/src/lib.rs\\n'
 fi
@@ -33,7 +35,9 @@ if [[ "$*" == "$TEST_FAIL" ]]; then
 fi
 `, { mode: 0o755 });
   return {
-    run(input, { changed = 'yes', fail = '', codex = false } = {}) {
+    run(input, {
+      changed = 'yes', fail = '', codex = false, pinStatus = ' abc .rustbase',
+    } = {}) {
       const config = codex ? '.codex/hooks.json' : '.claude/settings.json';
       const hookConfig = JSON.parse(readFileSync(join(root, config), 'utf8'));
       const { command } = hookConfig.hooks.Stop[0].hooks[0];
@@ -45,6 +49,7 @@ fi
         env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}`,
           CLAUDE_PROJECT_DIR: root,
           TEST_ROOT: root, TEST_CHANGED: changed, TEST_LOG: log,
+          TEST_PIN_STATUS: pinStatus,
           TEST_FAIL: fail },
       });
       assert.ifError(result.error);
@@ -164,4 +169,18 @@ test('pinned consumer entry points resolve to shared instructions', {
     }
   }
   assert.ok(count > 0, 'expected at least one pinned command or reviewer');
+});
+
+test('pinned consumer hooks refuse an uninitialized or mismatched pin', {
+  skip: !process.env.RUSTBASE_AGENT_PROJECT,
+}, (t) => {
+  for (const codex of [false, true]) {
+    for (const pinStatus of ['-abc .rustbase', '+abc .rustbase']) {
+      const result = fixture(t).run({}, { codex, pinStatus });
+      assert.equal(result.status, 2, result.stderr);
+      assert.match(result.stderr, /git submodule update --init \.rustbase/);
+      assert.deepEqual(result.calls, []);
+      assert.equal(result.stdout, '');
+    }
+  }
 });
