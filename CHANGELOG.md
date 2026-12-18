@@ -17,6 +17,9 @@ and this project adheres to
 
 ### Changed
 
+- Centralize shared agent canon, workflows, reviewer briefs, and Stop hooks for
+  downstream projects that pin Rustbase.
+
 ### Fixed
 
 ### Removed

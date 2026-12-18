@@ -14,6 +14,11 @@ overrides.
 This command upgrades dependencies and hands off to
 `/commit`. It never bumps the project's own version.
 
+Work in the consuming project. Check its manifests and documented
+capabilities before choosing an ecosystem. Skip the frontend phase
+when there is no frontend package. Use the cooldown environment
+variable named by that project's `cargo xtask dep-age-check` output.
+
 ## Instructions
 
 ### 1. Preconditions
@@ -31,7 +36,7 @@ Read-only, both ecosystems:
 
 - Rust: `cargo update --dry-run` (lists within-semver bumps;
   major bumps need a manifest edit and are not shown).
-- Frontend: `npm --prefix frontend outdated` (columns:
+- Frontend, when present: `npm --prefix frontend outdated` (columns:
   Current / Wanted / Latest). `Wanted` is within-semver;
   `Latest` may be a major bump.
 

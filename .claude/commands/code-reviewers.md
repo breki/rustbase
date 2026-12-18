@@ -49,7 +49,7 @@ Judge the change as a whole and sort it into one of two kinds.
 
 **Code.** Rust (`.rs`, `.toml`), frontend (`.svelte`, `.js`,
 `.ts`, `.css`), config (`playwright.config.ts`,
-`vite.config.js`, `vitest.config.js`, ...), scripts (`.sh`,
+`vite.config.js`, `vitest.config.js`, ...), scripts (`.mjs`, `.sh`,
 `.ps1`), workflows under `.github/`, and deployment /
 infrastructure files (`.service`, `Dockerfile`,
 `docker-compose.yml`, `.conf`, `.nginx`, `.env.example`, ...).

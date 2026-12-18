@@ -7,7 +7,9 @@ import { delimiter, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 
-const root = resolve(import.meta.dirname, '..');
+const root = process.env.RUSTBASE_AGENT_PROJECT
+  ? resolve(process.env.RUSTBASE_AGENT_PROJECT)
+  : resolve(import.meta.dirname, '..');
 
 // Mock tools keep hook tests offline and prevent changes to the real index.
 function fixture(t) {
@@ -20,7 +22,7 @@ function fixture(t) {
 if [[ "$1" == rev-parse ]]; then
   printf '%s\\n' "$TEST_ROOT"
 elif [[ "$1" == diff && "$TEST_CHANGED" == yes ]]; then
-  printf 'crates/rustbase/src/lib.rs\\n'
+  printf 'crates/example/src/lib.rs\\n'
 fi
 `, { mode: 0o755 });
   writeFileSync(join(bin, 'cargo'), `#!/usr/bin/env bash
@@ -32,18 +34,16 @@ fi
 `, { mode: 0o755 });
   return {
     run(input, { changed = 'yes', fail = '', codex = false } = {}) {
-      const hookConfig = JSON.parse(readFileSync(
-        join(root, '.codex/hooks.json'), 'utf8',
-      ));
-      const args = codex
-        ? ['-c', hookConfig.hooks.Stop[0].hooks[0].command]
-        : [join(root, '.claude/hooks/stop-check.sh')];
-      const result = spawnSync('bash', args, {
+      const config = codex ? '.codex/hooks.json' : '.claude/settings.json';
+      const hookConfig = JSON.parse(readFileSync(join(root, config), 'utf8'));
+      const { command } = hookConfig.hooks.Stop[0].hooks[0];
+      const result = spawnSync('bash', ['-c', command], {
         cwd: dir,
         input: JSON.stringify(input),
         encoding: 'utf8',
         timeout: 5000,
         env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}`,
+          CLAUDE_PROJECT_DIR: root,
           TEST_ROOT: root, TEST_CHANGED: changed, TEST_LOG: log,
           TEST_FAIL: fail },
       });
@@ -141,4 +141,21 @@ test('every shared reviewer has a Codex role pointing to its brief', () => {
     assert.match(role, /developer_instructions = """/);
     assert.match(role, /do not edit files, commit, or push/);
   }
+});
+
+test('pinned consumer entry points resolve to shared instructions', {
+  skip: !process.env.RUSTBASE_AGENT_PROJECT,
+}, () => {
+  let count = 0;
+  for (const dir of ['.claude/commands', '.claude/agents']) {
+    for (const name of readdirSync(join(root, dir))) {
+      if (!name.endsWith('.md')) continue;
+      const source = readFileSync(join(root, dir, name), 'utf8');
+      const pinned = `.rustbase/${dir}/${name}`;
+      if (!source.includes(`\`${pinned}\``)) continue;
+      assert.match(readFileSync(join(root, pinned), 'utf8'), /^---\n/);
+      count += 1;
+    }
+  }
+  assert.ok(count > 0, 'expected at least one pinned command or reviewer');
 });

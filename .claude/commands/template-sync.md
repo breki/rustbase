@@ -6,6 +6,12 @@ allowed-tools: Bash(git remote:*), Bash(git fetch:*), Bash(git log:*), Bash(git 
 Sync changes from the upstream rustbase template into
 this project.
 
+Read the consuming project's template-sync settings before selecting
+paths. Preserve explicit project-owned paths and removed capabilities.
+If the project pins shared agent tooling, update that pin separately and
+keep the downstream discovery files. The template watermark tracks the
+broader scaffold.
+
 ## Instructions
 
 1. **Read sync state** -- Read `.template-sync.toml` in
