@@ -37,8 +37,8 @@ clean-cache = ["rustbase-xtask/clean-cache"]
 [dependencies]
 clap = { version = "4", features = ["derive"] }
 serde_json = "1"
-rustbase-xtask = { path = "../crates/rustbase-xtask", version = "0.3", features = ["clap"] }
+rustbase-xtask = { path = "../crates/rustbase-xtask", version = "0.4", features = ["clap"] }
 
 # Keep downstream-only APIs covered by the workspace test suite.
 [dev-dependencies]
-rustbase-xtask = { path = "../crates/rustbase-xtask", version = "0.3", features = ["project-checks", "browser-shot"] }
+rustbase-xtask = { path = "../crates/rustbase-xtask", version = "0.4", features = ["project-checks", "browser-shot"] }
