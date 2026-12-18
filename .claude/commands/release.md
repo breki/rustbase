@@ -1,6 +1,6 @@
 ---
 description: Cut a SemVer release from accumulated [Unreleased] CHANGELOG entries
-allowed-tools: Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git add:*), Bash(git commit:*), Bash(git tag:*), Bash(git describe:*), Bash(cargo xtask validate*), Bash(cargo -q xtask validate*), Bash(cargo xtask audit*), Bash(cargo -q xtask audit*), Bash(cargo clippy:*), Bash(rustc -vV), Bash(rustup target list:*), Bash(rustup target add:*), Bash(cargo update:*), Bash(cargo xtask changelog*), Bash(cargo -q xtask changelog*), Bash(cargo xtask version-sync*), Bash(cargo -q xtask version-sync*), Bash(cargo xtask verify-release-tag*), Bash(cargo -q xtask verify-release-tag*), Bash(git ls-files:*), Read, Edit, AskUserQuestion
+allowed-tools: Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git add:*), Bash(git commit:*), Bash(git tag:*), Bash(git describe:*), Bash(cargo xtask validate*), Bash(cargo -q xtask validate*), Bash(cargo xtask audit*), Bash(cargo -q xtask audit*), Bash(cargo clippy:*), Bash(rustc -vV), Bash(rustup target list:*), Bash(rustup target add:*), Bash(cargo update:*), Bash(cargo xtask changelog*), Bash(cargo -q xtask changelog*), Bash(cargo xtask version-sync*), Bash(cargo -q xtask version-sync*), Bash(cargo xtask verify-release-tag*), Bash(cargo -q xtask verify-release-tag*), Bash(git ls-files:*), Read, Edit, AskUserQuestion, Skill(review)
 ---
 
 Cut a SemVer release: bump the version, promote the
@@ -76,6 +76,9 @@ the deploy task refuses to ship a `HEAD` that is not on a
      levels, and "Abort".
 
 4. **Compute the new version:**
+   - Read `.claude/review-policy.md` from the same Rustbase checkout
+     as this command. Resolve the releasing project's policy and run
+     any required before-release review before proceeding.
    - Read the current version from
      `crates/rustbase/Cargo.toml`.
    - Apply the bump (major: `X+1.0.0`; minor: `X.Y+1.0`;

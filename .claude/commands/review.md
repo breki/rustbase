@@ -5,10 +5,9 @@ argument-hint: "[base commit]"
 
 Review the change with one reviewer at a time, fixing what each
 finds before the next one reads. **This command never commits.**
-It leaves the tree edited, reports what happened, and the
-developer decides when the work becomes a commit. Nothing
-requires this command; `CLAUDE.md` under **Reviewing is its own
-process** says why.
+It leaves the tree edited and reports what happened. It can run
+on its own or at the point selected in `.claude/review-policy.md`
+from the same Rustbase checkout as this command.
 
 This file carries no `allowed-tools` line on purpose. An
 incomplete list is worse than none: a step that runs something
@@ -130,8 +129,8 @@ reviewer's.
 
 - **A code change** -- `cargo xtask validate --check`, so the
   formatter cannot rewrite the tree the snapshot just captured.
-  A UI change also needs the browser check from **Definition
-  of Done**.
+  A UI change also needs the project-specific verification
+  described in its `CLAUDE.md`.
 - **A sample config, a quoted command** -- execute it and
   compare. Do not eyeball it.
 - **A procedure document** -- follow it from the state it

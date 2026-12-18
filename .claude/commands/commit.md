@@ -1,24 +1,14 @@
 ---
 description: Commit current changes following project conventions
-allowed-tools: Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git tag --list:*), Bash(git add:*), Bash(git commit:*), Bash(scripts/e2e.sh*), Bash(cargo xtask*), Bash(cargo -q xtask*), Read, Edit, AskUserQuestion, Skill(retrospect)
+allowed-tools: Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git tag --list:*), Bash(git add:*), Bash(git commit:*), Bash(scripts/e2e.sh*), Bash(cargo xtask*), Bash(cargo -q xtask*), Read, Edit, AskUserQuestion, Skill(review), Skill(retrospect)
 ---
 
 Commit the current changes following the project's git commit
 conventions.
 
-`/commit` is a save-point, not a release event. It does **not**
-bump the version, sync `Cargo.lock`, or run
-`cargo xtask validate`. Those belong to `/release`, which is
-invoked separately (and is required before
-`cargo xtask deploy`). `/commit` itself never runs
-`cargo xtask validate`; if you want the full gate on a
-work-in-progress, run it manually at your own shell (outside
-this flow). `/release` runs it as the authoritative release
-gate.
-
-`/commit` does no reviewing either. Run `/review` first when
-you want the work hardened; `CLAUDE.md` under **Reviewing is
-its own process** says why the two are separate.
+`/commit` is a save-point. Version bumps, release lockfile updates,
+and release gates belong to `/release`. A project can select an
+automatic review point through the shared review timing policy.
 
 ## Instructions
 
@@ -28,7 +18,11 @@ its own process** says why the two are separate.
    - `git diff --cached` for staged changes
    - `git log --oneline -5` for recent commit style reference
 
-2. **Review changes** - Analyze what was changed and determine:
+2. **Apply the review policy** - Read `.claude/review-policy.md`
+   from the same Rustbase checkout as this command. Resolve the
+   policy in the project where the commit is being made. Run any
+   required before-commit review before analyzing the final diff.
+   Then determine:
    - The commit type: feat, fix, chore, refactor, docs, test,
      style, perf
    - A concise subject line (imperative mood, no period)
@@ -86,14 +80,10 @@ its own process** says why the two are separate.
      only changes, CI/lint config tweaks invisible to
      users, docs-only edits.
 
-4. **E2E tests** -- Run `scripts/e2e.sh` to verify the
-   full stack works end-to-end. The script kills stale
-   servers and runs Playwright, which auto-starts both
-   backend and frontend using test data (not production
-   data).
-   - If E2E tests **fail**, ask the user whether to
-     commit anyway or abort.
-   - Skip if no frontend or API changes in the diff.
+4. **Verify application behavior** - Follow the project's
+   verification requirements. In a project with the Rustbase web
+   scaffold, run `scripts/e2e.sh` for frontend or API changes.
+   If E2E tests fail, ask the user whether to commit anyway or abort.
 
 5. **Fix line endings** - After staging, check for CRLF
    warnings. All text files must use LF line endings.
@@ -116,7 +106,8 @@ EOF
 )"
 ```
 
-8. **Workflow retrospective** -- delegate to
+8. **Complete review and retrospective** - Run any required after-commit
+   review according to the policy resolved in step 2. Then delegate to
     `/retrospect` (runs *after* the commit lands so
     it cannot block shipping).
 
@@ -141,8 +132,7 @@ EOF
 - Use the AI-Generated footer format shown above
 - If no changes to commit, inform the user
 - If changes look incomplete or risky, ask before committing
-- Never bump `crates/rustbase/Cargo.toml` from `/commit`.
-  That is `/release`'s job.
+- Version bumps belong to `/release`.
 
 ## Commit Types
 

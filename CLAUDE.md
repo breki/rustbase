@@ -507,7 +507,7 @@ Committing and releasing are separate:
 
 - **`/commit`** is a save-point. It updates the
   `CHANGELOG.md` `[Unreleased]` block and commits. It does
-  **no reviewing** (see **Reviewing is its own process**
+  **no reviewing by default** (see **Reviewing is its own process**
   below). It does **not** bump the version, touch
   `Cargo.lock`, or run `cargo xtask validate` -- multiple
   commits land between releases, and forcing each one to
@@ -543,11 +543,9 @@ Committing and releasing are separate:
 
 ### Reviewing is its own process
 
-`/review` reviews, `/commit` commits, and neither calls the
-other. Nothing requires a review: reach for `/review` when you
-want work hardened before it becomes a commit, and skip it when
-you do not. A project that wants a review on every commit runs
-the two in sequence.
+`/review` owns the review procedure. Rustbase runs it on request.
+Downstream projects can select a timing in `.rustbase-review`;
+the supported choices are in `.claude/review-policy.md`.
 
 The split is deliberate. Reviewing inside a commit makes every
 save-point a multi-round session -- fixes need their own

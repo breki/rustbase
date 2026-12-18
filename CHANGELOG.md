@@ -12,6 +12,9 @@ and this project adheres to
 
 ### Added
 
+- Selectable review timing for shared agent workflows. Downstream projects can
+  opt into review before commit, after commit, or before release.
+
 ### Changed
 
 ### Fixed
