@@ -32,8 +32,6 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
-use crate::helpers::workspace_root;
-
 /// Incremental cache subdirectories under `target/`.
 const INCREMENTAL_DIRS: &[&str] =
     &["target/debug/incremental", "target/release/incremental"];
@@ -47,18 +45,18 @@ const INCREMENTAL_DIRS: &[&str] =
 /// (`tally`), and returns `Err` with a count. The
 /// successful deletions are still applied -- this is a
 /// "best effort, report what you couldn't do" tool.
-pub fn clean_cache() -> Result<(), String> {
-    let root = workspace_root();
-
+///
+/// # Errors
+/// Returns an error for an unsafe cache path or an incomplete cleanup.
+pub fn clean_cache(root: &Path) -> Result<(), String> {
     let mut total_freed: u64 = 0;
     let mut all_errors: Vec<EntryError> = Vec::new();
 
     for rel in INCREMENTAL_DIRS {
-        let path = root.join(rel);
-        if !path.exists() {
+        let Some(path) = cache_directory(root, rel)? else {
             println!("{rel:40} not present, skipping");
             continue;
-        }
+        };
         let (freed, errors) = clear_dir_contents(&path)?;
         total_freed += freed;
         println!("{rel:40} freed {:>10}", fmt_bytes(freed));
@@ -77,6 +75,35 @@ pub fn clean_cache() -> Result<(), String> {
         }
         Err(format!("{} deletion error(s)", all_errors.len()))
     }
+}
+
+// Check each ancestor below the workspace before entering the cache.
+// The entry-level checks alone cannot protect a linked target directory.
+fn cache_directory(
+    root: &Path,
+    relative: &str,
+) -> Result<Option<std::path::PathBuf>, String> {
+    let mut path = root.to_path_buf();
+    for component in Path::new(relative).components() {
+        path.push(component);
+        match fs::symlink_metadata(&path) {
+            Ok(meta) if meta.is_dir() && !is_reparse_or_symlink_meta(&meta) => {
+            }
+            Ok(_) => {
+                return Err(format!(
+                    "refusing to clean linked or non-directory path {}",
+                    path.display()
+                ));
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                return Ok(None);
+            }
+            Err(error) => {
+                return Err(format!("inspect {}: {error}", path.display()));
+            }
+        }
+    }
+    Ok(Some(path))
 }
 
 /// Delete every entry inside `dir`. The directory
@@ -683,4 +710,17 @@ mod tests {
         assert_eq!(fmt_bytes(1024 * 1024), "1.0 MiB");
         assert_eq!(fmt_bytes(3 * 1024 * 1024 * 1024), "3.0 GiB");
     }
+}
+#[cfg(unix)]
+#[test]
+fn refuses_a_linked_target_directory() {
+    let workspace = crate::test_repo::empty_dir();
+    let external = crate::test_repo::empty_dir();
+    let cache = external.0.join("debug/incremental");
+    fs::create_dir_all(&cache).unwrap();
+    fs::write(cache.join("keep"), "outside the workspace").unwrap();
+    std::os::unix::fs::symlink(&external.0, workspace.0.join("target"))
+        .unwrap();
+    assert!(clean_cache(&workspace.0).unwrap_err().contains("refusing"));
+    assert!(cache.join("keep").exists());
 }

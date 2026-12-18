@@ -20,10 +20,10 @@ use crate::{Config, TOOLING_CRATE, Thresholds};
 
 /// A workspace member to measure.
 #[derive(Debug, PartialEq)]
-struct CrateSrc {
+pub(crate) struct CrateSrc {
     name: String,
     /// Its `src/` directory.
-    src: PathBuf,
+    pub(crate) src: PathBuf,
 }
 
 /// One crate's duplication figures.
@@ -97,7 +97,7 @@ fn collect(
 /// Each workspace member with a `src/` directory, from `cargo
 /// metadata` JSON, the `xtask` package left out. Finding none at all
 /// is an error, not a pass.
-fn crate_src_dirs(metadata: &str) -> Result<Vec<CrateSrc>, String> {
+pub(crate) fn crate_src_dirs(metadata: &str) -> Result<Vec<CrateSrc>, String> {
     let meta: Value = serde_json::from_str(metadata)
         .map_err(|e| format!("failed to parse cargo metadata: {e}"))?;
     let mut dirs = Vec::new();

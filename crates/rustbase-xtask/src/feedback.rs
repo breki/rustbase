@@ -12,13 +12,10 @@
 
 use std::fs;
 use std::io::Read as _;
-use std::path::PathBuf;
+use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use clap::ValueEnum;
-use rustbase_xtask::markdown::rejoin_like;
-
-use crate::helpers::workspace_root;
+use crate::markdown::rejoin_like;
 
 /// Repo-relative path of the template-feedback file. Single
 /// source of truth shared by the backfeed, feedback, and sync
@@ -28,7 +25,8 @@ pub const FEEDBACK_REL: &str = "docs/developer/template-feedback.md";
 /// Which lifecycle section of the feedback file an entry
 /// belongs in. clap renders these as `open` / `resolved` /
 /// `suggestion` and rejects anything else at the CLI boundary.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
 pub enum FeedbackSection {
     /// Known-suboptimal / pending template issues.
     Open,
@@ -90,7 +88,7 @@ fn make_id(date: &str, title: &str) -> String {
 /// reject it, e.g. a body opening with an unknown `**Label:**`.
 fn format_entry(id: &str, title: &str, body: &str) -> Result<String, String> {
     let block = format!("### {id} -- {title}\n\n{}", body.trim_end());
-    rustbase_xtask::records::check_entry(&block)
+    crate::records::check_entry(&block)
         .map_err(|e| format!("feedback-add: {e}"))?;
     Ok(block)
 }
@@ -180,11 +178,6 @@ fn insert_entry(md: &str, kw: &str, block: &str) -> Result<String, String> {
     Ok(rejoin_like(&out, md))
 }
 
-/// Absolute path of this template's feedback file.
-fn feedback_path() -> PathBuf {
-    workspace_root().join(FEEDBACK_REL)
-}
-
 /// Read the entry body from `--body-file` or, when absent, from
 /// stdin.
 fn read_body(body_file: Option<&str>) -> Result<String, String> {
@@ -204,7 +197,11 @@ fn read_body(body_file: Option<&str>) -> Result<String, String> {
 /// feedback entry with a minted ID. Body comes from
 /// `--body-file` or stdin. Idempotent: an ID already present is
 /// left untouched.
+///
+/// # Errors
+/// Returns an error if the input, section, or file cannot be used.
 pub fn feedback_add(
+    root: &Path,
     section: FeedbackSection,
     title: &str,
     body_file: Option<&str>,
@@ -213,7 +210,7 @@ pub fn feedback_add(
         return Err("--title must not be empty".to_string());
     }
     let body = read_body(body_file)?;
-    let path = feedback_path();
+    let path = root.join(FEEDBACK_REL);
     let md = fs::read_to_string(&path)
         .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
 
@@ -484,7 +481,7 @@ Nothing yet.
     #[test]
     fn today_iso_is_well_formed() {
         // `dddd-dd-dd` shape, without depending on the
-        // ISO-date validator (`rustbase_xtask::text::is_iso_date`).
+        // ISO-date validator (`crate::text::is_iso_date`).
         let s = today_iso();
         let b = s.as_bytes();
         assert_eq!(b.len(), 10);

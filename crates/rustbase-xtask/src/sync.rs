@@ -10,11 +10,13 @@
 //! categorizes what remains into a clean candidate table, so the
 //! LLM only judges files that could actually be worth applying.
 
+use std::path::Path;
 use std::process::Command;
 
-use crate::backfeed::BACKFEED_LEDGER_REL;
 use crate::feedback::FEEDBACK_REL;
-use crate::helpers::workspace_root;
+
+/// Upstream ledger kept out of downstream template sync.
+pub const BACKFEED_LEDGER_REL: &str = "docs/developer/backfeed-ledger.toml";
 
 /// Template-internal paths that must never appear as sync
 /// candidates. A trailing `/` marks a directory prefix; every
@@ -157,10 +159,10 @@ fn format_candidates(candidates: &[Candidate]) -> String {
 
 /// Run `git diff --name-status <last_synced>..template/main`
 /// from the workspace root.
-fn git_name_status(range: &str) -> Result<String, String> {
+fn git_name_status(root: &Path, range: &str) -> Result<String, String> {
     let output = Command::new("git")
-        .current_dir(workspace_root())
-        .args(["diff", "--name-status", range])
+        .current_dir(root)
+        .args(["diff", "--name-status", "--end-of-options", range, "--"])
         .output()
         .map_err(|e| format!("failed to run git: {e}"))?;
     if !output.status.success() {
@@ -178,9 +180,12 @@ fn git_name_status(range: &str) -> Result<String, String> {
 /// template file delta from `<last-synced>` to `template/main`,
 /// minus the never-sync set, categorized. The `/template-sync`
 /// workflow consumes this instead of scanning the raw diff.
-pub fn sync_candidates(last_synced: &str) -> Result<(), String> {
+///
+/// # Errors
+/// Returns an error if Git cannot read the template revision range.
+pub fn sync_candidates(root: &Path, last_synced: &str) -> Result<(), String> {
     let range = format!("{last_synced}..template/main");
-    let output = git_name_status(&range)?;
+    let output = git_name_status(root, &range)?;
     let rows = parse_name_status(&output);
     let total = rows.len();
     let cands = candidates_from_rows(rows);

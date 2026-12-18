@@ -27,11 +27,9 @@ use std::path::{Path, PathBuf};
 
 use rustbase_xtask::text::is_iso_date;
 
-use crate::feedback::{FEEDBACK_REL, is_fence, today_iso};
 use crate::helpers::workspace_root;
-
-/// Repo-relative path of the machine-owned backfeed ledger.
-pub const BACKFEED_LEDGER_REL: &str = "docs/developer/backfeed-ledger.toml";
+use rustbase_xtask::feedback::{FEEDBACK_REL, is_fence, today_iso};
+use rustbase_xtask::sync::BACKFEED_LEDGER_REL;
 
 /// Canonical header re-emitted on every ledger rewrite so the
 /// machine-owned file stays self-documenting.

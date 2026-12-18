@@ -140,6 +140,14 @@ CLI flattens into its own and dispatches with `cli::run`. Deploy is
 an ordinary project subcommand of this kind; the library offers
 nothing deploy-specific (#10).
 
+The shared `validate::run` now assembles and runs the standard
+and frontend gates. A downstream can set `Plan::after_fmt`,
+`Plan::excluded`, and the CLI's read-only formatting and skip
+options. When Coverage is skipped but Test is kept, the runner
+uses workspace tests in Coverage's slot. See the [crate
+README](../crates/rustbase-xtask/README.md) for the downstream
+features and commands.
+
 ### Distribution and versioning
 
 Published on crates.io as `rustbase-xtask` (#4); 0.1.0 went out on
