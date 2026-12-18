@@ -513,6 +513,10 @@ releases").
 | `/commit` | Save-point commit with CHANGELOG entry (no review, no version bump) |
 | `/review` | Three reviewers in sequence, one lane each, against an immutable snapshot; commits nothing |
 | `/issue` | Work a GitHub issue end to end: verify, plan, TDD, review, PR (needs `gh`) |
+| `/rustbase-adopt` | Inventory a downstream and plan shared workflow and crate adoption |
+| `/handoff` | Write a handoff for a fresh coding session |
+| `/docs-audit` | Audit the project documentation corpus |
+| `/backlog-report` | Report open work from the project backlog and issue tracker |
 | `/ask` | Re-put the last decision raised in prose as a structured question |
 | `/rundown` | Grouped one-line rundown of the session, ending with what is open |
 | `/short` | Restate the reply above in under 40 words |
