@@ -25,7 +25,7 @@ clap = ["dep:clap"]
 frontend = []
 # Tools for syncing templates and recording local feedback.
 template-tools = []
-# Manual incremental cache cleanup, including Windows junctions.
+# Workspace build-cache cleanup, including Windows junction checks.
 clean-cache = ["dep:windows-sys"]
 # Native process inspection for a file or directory.
 whoholds = []

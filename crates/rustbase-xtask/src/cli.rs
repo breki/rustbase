@@ -363,9 +363,19 @@ pub enum WorkspaceCommand {
         /// Last synced commit from `.template-sync.toml`
         last_synced: String,
     },
-    /// Clear the default target directory's incremental caches
+    /// Preview workspace build-cache cleanup or apply one selected tier
     #[cfg(feature = "clean-cache")]
-    CleanCache,
+    Cleanup {
+        /// Select the cleanup scope
+        #[arg(long, value_enum, requires_if("package-debug", "package"))]
+        tier: Option<crate::cleanup::Tier>,
+        /// Workspace package for the package-debug tier
+        #[arg(long, requires = "tier")]
+        package: Option<String>,
+        /// Delete the selected artifacts after validating the preview
+        #[arg(long, requires = "tier")]
+        apply: bool,
+    },
     /// Find processes using a path (Windows matches command lines)
     #[cfg(feature = "whoholds")]
     Whoholds {
@@ -400,9 +410,11 @@ fn run_workspace(
             crate::sync::sync_candidates(&cfg.root, last_synced)
         }
         #[cfg(feature = "clean-cache")]
-        WorkspaceCommand::CleanCache => {
-            crate::clean_cache::clean_cache(&cfg.root)
-        }
+        WorkspaceCommand::Cleanup {
+            tier,
+            package,
+            apply,
+        } => crate::cleanup::run(&cfg.root, *tier, package.as_deref(), *apply),
         #[cfg(feature = "whoholds")]
         WorkspaceCommand::Whoholds { path } => crate::whoholds::whoholds(path),
     }
@@ -549,6 +561,29 @@ mod tests {
         )
         .unwrap_or_else(|e| panic!("{args:?}: {e}"))
         .cmd
+    }
+
+    #[cfg(feature = "clean-cache")]
+    #[test]
+    fn cleanup_requires_an_explicit_apply_scope() {
+        parse(&["cleanup"]);
+        parse(&["cleanup", "--tier", "coverage"]);
+        parse(&["cleanup", "--apply", "--tier", "incremental"]);
+        parse(&["cleanup", "--tier", "package-debug", "--package", "app"]);
+        for args in [
+            &["cleanup", "--apply"][..],
+            &["cleanup", "--tier", "package-debug"],
+            &["cleanup", "--package", "app"],
+            &["clean-cache"],
+        ] {
+            assert!(
+                Cli::try_parse_from(
+                    std::iter::once("xtask").chain(args.iter().copied())
+                )
+                .is_err(),
+                "{args:?} unexpectedly parsed"
+            );
+        }
     }
 
     #[test]

@@ -101,6 +101,7 @@ cargo xtask canon-check       # claims canon prose makes: paths, xrefs, grants, 
 cargo xtask records-check     # record files: ids unique and well-formed, refs resolve
 cargo xtask scripts-check     # scripts/ files with a shebang staged executable
 cargo xtask coverage          # coverage only (>=90%)
+cargo xtask cleanup           # preview workspace build-cache cleanup
 cargo xtask fmt [--check]     # format code (--check: read-only)
 cargo xtask frontend-test [filters] [-- vitest opts]  # frontend unit tests
 cargo xtask dupes             # code duplication check
@@ -544,7 +545,7 @@ all on by default:
 | `frontend` | the four `frontend-*` gates and commands, from the library's `frontend` feature |
 | `deploy` | `deploy`, `deploy-setup` |
 | `template-tools` | `sync-candidates`, `feedback-add`, `backfeed-*` (`/template-sync`, `/template-improve`, `/template-backfeed`) |
-| `clean-cache` | `clean-cache` |
+| `clean-cache` | `cleanup` |
 
 A project drops a group by removing it from `default` in
 `xtask/Cargo.toml`. The group's modules, subcommands and

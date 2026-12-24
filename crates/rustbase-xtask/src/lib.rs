@@ -25,6 +25,8 @@ pub mod changelog;
 pub mod check;
 #[cfg(feature = "clean-cache")]
 pub mod clean_cache;
+#[cfg(feature = "clean-cache")]
+pub mod cleanup;
 #[cfg(feature = "clap")]
 pub mod cli;
 pub mod clippy;

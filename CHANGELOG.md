@@ -24,6 +24,9 @@ and this project adheres to
 
 - Centralize shared agent canon, workflows, reviewer briefs, and Stop hooks for
   downstream projects that pin Rustbase.
+- **BREAKING:** Replace cargo xtask clean-cache with preview-first workspace
+  cleanup. Use cargo xtask cleanup --apply --tier incremental for the previous
+  incremental-only cleanup.
 
 ### Fixed
 

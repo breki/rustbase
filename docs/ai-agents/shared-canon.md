@@ -50,6 +50,10 @@ two do not drift.
   problem statement (save those for the option
   descriptions). It states *what the decision means*, not
   *how it is implemented*.
+- **Keep interactive questions open.** Use the interactive
+  question tool when available. In planning mode, keep the turn
+  open while the operator answers. If a wait interval expires,
+  keep waiting. Silence never selects an option.
 - **Edit with `Edit`, not a slurp-mode regex, for YAML, any
   multi-line change to a `.rs` file, and anything next to a
   doc comment.** A whole-file `perl -0pi -e 's/.../.../'` has

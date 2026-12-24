@@ -68,9 +68,9 @@ integration and quality gates.
     deployment to a remote Linux + systemd host with
     sandboxed service unit, frontend bundling, and
     input-validated config
-  - `cargo xtask clean-cache` -- drop stale
-    `target/{debug,release}/incremental/` content
-    (symlink-safe; continues past locked files)
+  - `cargo xtask cleanup` previews workspace build-cache cleanup.
+    See [Cache cleanup](crates/rustbase-xtask/README.md#cache-cleanup)
+    for tiers and the replacement for `clean-cache`.
 - **Code quality**:
   - `#[deny(warnings)]`, `#[forbid(unsafe_code)]`
   - Clippy pedantic + perf

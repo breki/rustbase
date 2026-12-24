@@ -33,8 +33,8 @@ use std::io;
 use std::path::Path;
 
 /// Incremental cache subdirectories under `target/`.
-const INCREMENTAL_DIRS: &[&str] =
-    &["target/debug/incremental", "target/release/incremental"];
+pub(crate) const INCREMENTAL_DIRS: &[&str] =
+    &["debug/incremental", "release/incremental"];
 
 /// Walk the incremental cache directories, delete their
 /// contents, and report bytes freed per directory.
@@ -49,11 +49,18 @@ const INCREMENTAL_DIRS: &[&str] =
 /// # Errors
 /// Returns an error for an unsafe cache path or an incomplete cleanup.
 pub fn clean_cache(root: &Path) -> Result<(), String> {
+    if let Some(target) = cache_directory(root, "target")? {
+        clean_incremental(&target)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn clean_incremental(target: &Path) -> Result<(), String> {
     let mut total_freed: u64 = 0;
     let mut all_errors: Vec<EntryError> = Vec::new();
 
     for rel in INCREMENTAL_DIRS {
-        let Some(path) = cache_directory(root, rel)? else {
+        let Some(path) = cache_directory(target, rel)? else {
             println!("{rel:40} not present, skipping");
             continue;
         };
@@ -248,7 +255,7 @@ fn is_reparse_or_symlink_path(
 /// Format a byte count as a human-readable string with
 /// a binary unit suffix (`B`, `KiB`, `MiB`, `GiB`,
 /// `TiB`). One decimal place above `B`.
-fn fmt_bytes(bytes: u64) -> String {
+pub(crate) fn fmt_bytes(bytes: u64) -> String {
     const UNITS: &[&str] = &["B", "KiB", "MiB", "GiB", "TiB"];
     // Cache sizes routinely sum into the tens-of-GB
     // range, well under f64's 2^52 mantissa headroom,
@@ -331,7 +338,7 @@ fn tally(errors: &[EntryError]) -> String {
 /// bit checked explicitly. Without this guard a
 /// junction below `target/` could redirect a tree
 /// walk or `remove_dir_all` outside the workspace.
-fn is_reparse_or_symlink_meta(meta: &fs::Metadata) -> bool {
+pub(crate) fn is_reparse_or_symlink_meta(meta: &fs::Metadata) -> bool {
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;

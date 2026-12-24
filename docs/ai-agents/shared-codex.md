@@ -13,7 +13,9 @@
   file tools; use `rg` for searches and `apply_patch` for structured edits.
   `Bash` and `PowerShell` mean the appropriate available shell.
 - `AskUserQuestion` means the available user-question tool, or a concise
-  chat question when there is none. Always wait for the user's answer.
+  chat question when there is none. In planning mode, keep the turn
+  open after sending the interactive question. Keep waiting until the
+  user answers, even if a wait interval expires.
 - `Skill(name)` means read and follow the corresponding project skill.
   Claude `allowed-tools` frontmatter grants no Codex permissions. Keep the
   current sandbox and approval policy; request escalation when required.

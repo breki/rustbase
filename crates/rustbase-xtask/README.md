@@ -67,10 +67,47 @@ before running `sync-candidates`. Rustbase's own xtask records and
 compares reviewed downstream feedback using `backfeed-record`
 and `backfeed-diff`.
 
-The `clean-cache` and `whoholds` features expose their matching CLI
-commands. `browser-shot` exposes `shot::shot` for projects with
+The `whoholds` feature exposes the matching CLI command.
+`browser-shot` exposes `shot::shot` for projects with
 Node and Playwright installed. Pass it the Playwright workspace,
 screenshot output directory, and origin of the running dev server.
+
+## Cache cleanup
+
+The `clean-cache` feature exposes `cargo xtask cleanup` through the
+flattened library CLI. Run it without arguments to see the workspace's
+build directories and the available tiers. Select a tier to preview
+its scope and size. Add `--apply` to clean that one tier.
+
+| Tier | Scope | Rebuild cost |
+|---|---|---|
+| `incremental` | Debug and release incremental state | Recreate compiler state on later builds |
+| `coverage` | Dedicated `llvm-cov-target` directory | Rebuild instrumented artifacts |
+| `package-debug` | Debug outputs for `--package NAME` | Rebuild that workspace package |
+| `debug` | Host debug profile | Rebuild debug artifacts and dependencies |
+
+```sh
+cargo xtask cleanup
+cargo xtask cleanup --tier package-debug --package my-app
+cargo xtask cleanup --apply --tier incremental
+```
+
+Wait for active builds and validation to finish before applying a tier.
+Release artifacts, unknown target directories, and scratch output
+outside the selected scope stay available. Targets outside the
+workspace and separate build directories are report-only. Applying a
+tier requires Cargo metadata with matching target and build directories.
+The coverage tier uses the default coverage target and build directories.
+On Windows a debug clean that would remove the running xtask prints a
+standalone Cargo command to run after xtask exits.
+
+**Migration from `clean-cache`.** Replace calls to that command with
+`cargo xtask cleanup --apply --tier incremental`. Downstream projects
+that still compile a local cleaner can remove its CLI variant, module,
+and dispatch when upgrading to a library release with `cleanup`.
+Keep the `clean-cache` feature name and enable
+`rustbase-xtask/clean-cache` through the local feature. The shared
+library handles the Windows-specific dependency.
 
 ## Licence
 
