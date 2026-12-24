@@ -27,6 +27,9 @@ and this project adheres to
 
 ### Fixed
 
+- Upgrade parse5 to 8.1.1 and postcss-selector-parser to 7.1.8 to resolve
+  GHSA-wp8c-jm64-5g84 and GHSA-67xj-gfww-g738.
+
 ### Removed
 
 ## [0.19.0] - 2026-12-17
