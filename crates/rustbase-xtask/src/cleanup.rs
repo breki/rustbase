@@ -14,7 +14,7 @@ use crate::clean_cache::{
 use crate::process::{self, Captured};
 use inventory::{Usage, directory, scope_usage};
 
-const COVERAGE_DIR: &str = "llvm-cov-target";
+use crate::coverage::COVERAGE_DIR;
 
 /// A cleanup scope, ordered from smaller to broader rebuild costs.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -74,13 +74,7 @@ pub fn run(
     if apply {
         workspace.check_apply()?;
     }
-    if tier == Tier::Coverage
-        && ["CARGO_LLVM_COV_TARGET_DIR", "CARGO_LLVM_COV_BUILD_DIR"]
-            .iter()
-            .any(|name| {
-                std::env::var_os(name).is_some_and(|value| !value.is_empty())
-            })
-    {
+    if tier == Tier::Coverage && crate::coverage::custom_coverage_paths() {
         return Err(
             "coverage cleanup requires the default coverage directories".into(),
         );
@@ -243,35 +237,47 @@ impl Workspace {
             println!("Scope is empty: {}", scope.display());
             return Ok(());
         }
-        if apply {
-            // Cargo owns deletion of compiled artifacts. Refuse linked
-            // trees or nested workspaces before handing it the scope.
-            inventory::check_cargo_scope(&scope, tier == Tier::Coverage)?;
-            guard_running_executable(tier, &scope, package)?;
-        }
-        let target = if tier == Tier::Coverage {
-            &scope
+        let targets = if tier == Tier::Coverage {
+            inventory::coverage_targets(&scope, apply)?
         } else {
-            &self.target
+            if apply {
+                inventory::check_cargo_scope(&scope)?;
+                guard_running_executable(tier, &scope, package)?;
+            }
+            vec![self.target.clone()]
         };
-        let args = clean_args(tier, package, target)?;
-        let mut preview = args.clone();
-        preview.extend(["--dry-run", "--verbose"]);
-        let outcome = self.cargo_clean(target, &preview)?;
-        let paths = preview_paths(&outcome, &scope)?;
+        // Finish the entire preview before removing the first target.
         let mut usage = Usage::default();
-        for path in &paths {
-            if path == &scope
-                || directory(&scope, path.parent().unwrap_or(&scope))?
-            {
-                usage.file(path)?;
+        let mut selected = Vec::new();
+        for target in &targets {
+            let root = if tier == Tier::Coverage {
+                target
+            } else {
+                &scope
+            };
+            let mut preview = clean_args(tier, package, target)?;
+            preview.extend(["--dry-run", "--verbose"]);
+            let outcome = self.cargo_clean(target, &preview)?;
+            let paths = preview_paths(&outcome, root)?;
+            for path in &paths {
+                if path == root
+                    || directory(root, path.parent().unwrap_or(root))?
+                {
+                    usage.file(path)?;
+                }
+            }
+            if !paths.is_empty() {
+                selected.push(target);
             }
         }
         print_estimate(&usage);
-        if apply && !paths.is_empty() && directory(&self.target, &scope)? {
-            let out = self.cargo_clean(target, &args)?;
-            print!("{}", out.stdout);
-            eprint!("{}", out.stderr);
+        if apply {
+            for target in selected {
+                let args = clean_args(tier, package, target)?;
+                let out = self.cargo_clean(target, &args)?;
+                print!("{}", out.stdout);
+                eprint!("{}", out.stderr);
+            }
         }
         Ok(())
     }

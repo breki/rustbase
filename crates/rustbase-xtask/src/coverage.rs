@@ -10,6 +10,7 @@
 //! `[workspace.metadata.coverage] ignore` in the root `Cargo.toml`.
 
 use std::fmt::{self, Write as _};
+use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
@@ -17,6 +18,8 @@ use crate::process::{self, Captured};
 use crate::{Config, TOOLING_CRATE, Thresholds};
 
 mod ignore;
+
+pub(crate) const COVERAGE_DIR: &str = "llvm-cov-target";
 
 use ignore::ignore_regex;
 
@@ -51,7 +54,92 @@ impl fmt::Display for Report {
 /// uncovered lines), when the run measured nothing, or when the
 /// root `Cargo.toml` or the tool cannot be read.
 pub fn check(cfg: &Config) -> Result<Report, String> {
-    measure(cfg, |args| process::cargo(&cfg.root, args))
+    let env = coverage_environment(&cfg.root)?;
+    let vars = env
+        .as_deref()
+        .map(|path| COVERAGE_ENV.map(|name| (name, path)));
+    let vars = vars.as_ref().map_or(&[][..], |pair| &pair[..]);
+    measure(cfg, |args| process::cargo_env(&cfg.root, args, vars))
+}
+
+const COVERAGE_ENV: [&str; 2] =
+    ["CARGO_LLVM_COV_TARGET_DIR", "CARGO_LLVM_COV_BUILD_DIR"];
+
+/// A caller that owns either coverage directory also owns its layout.
+pub(crate) fn custom_coverage_paths() -> bool {
+    COVERAGE_ENV.iter().any(|name| {
+        std::env::var_os(name).is_some_and(|value| !value.is_empty())
+    })
+}
+
+fn coverage_environment(root: &Path) -> Result<Option<String>, String> {
+    if custom_coverage_paths() {
+        return Ok(None);
+    }
+    let metadata = process::cargo(
+        root,
+        &["metadata", "--format-version", "1", "--no-deps"],
+    )?;
+    if !metadata.ok {
+        return Err(format!("cargo metadata failed: {}", metadata.stderr));
+    }
+    let json: Value =
+        serde_json::from_str(&metadata.stdout).map_err(|e| e.to_string())?;
+    let target = json["target_directory"]
+        .as_str()
+        .ok_or("missing Cargo target directory")?;
+    let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".into());
+    let compiler = process::tool(root, &rustc, &[std::ffi::OsStr::new("-vV")])?;
+    if !compiler.ok {
+        return Err(format!("rustc -vV failed: {}", compiler.stderr));
+    }
+    let dir = coverage_dir(Path::new(target), &compiler.stdout)?;
+    dir.into_os_string()
+        .into_string()
+        .map(Some)
+        .map_err(|_| "coverage path is not UTF-8".into())
+}
+
+fn coverage_dir(target: &Path, compiler: &str) -> Result<PathBuf, String> {
+    Ok(target.join(COVERAGE_DIR).join(compiler_key(compiler)?))
+}
+
+fn compiler_key(version: &str) -> Result<String, String> {
+    let field = |key: &str| {
+        version
+            .lines()
+            .find_map(|line| line.strip_prefix(key))
+            .ok_or_else(|| format!("rustc -vV missing {key}"))
+    };
+    let release = field("release: ")?;
+    let commit = field("commit-hash: ")?;
+    let host = field("host: ")?;
+    let key = format!("rustc-{release}-{commit}-{host}");
+    if !is_compiler_cache(&key) {
+        return Err("invalid compiler identity in rustc -vV".into());
+    }
+    Ok(key)
+}
+
+pub(crate) fn is_compiler_cache(key: &str) -> bool {
+    let Some(rest) = key.strip_prefix("rustc-") else {
+        return false;
+    };
+    let Some((release, tail)) = rest.split_once('-') else {
+        return false;
+    };
+    let mut parts = tail.split('-');
+    let Some(_) = parts.find(|part| {
+        part.len() == 40 && part.bytes().all(|b| b.is_ascii_hexdigit())
+    }) else {
+        return false;
+    };
+    !release.is_empty()
+        && release.bytes().all(|b| b.is_ascii_digit() || b == b'.')
+        && parts.next().is_some()
+        && key.bytes().all(|b| {
+            b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.')
+        })
 }
 
 /// [`check`] with the cargo spawn injected.
@@ -340,7 +428,7 @@ fn shorten_path(name: &str) -> &str {
 mod tests {
     use std::cell::RefCell;
     use std::fs;
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
 
     use serde_json::json;
 
@@ -548,6 +636,22 @@ mod tests {
         fs::write(dir.0.join("Cargo.toml"), manifest).unwrap();
         let cfg = Config::for_project("p", PathBuf::from(&dir.0));
         (dir, cfg)
+    }
+
+    #[test]
+    fn coverage_cache_distinguishes_compiler_and_host() {
+        let v = "rustc 1.99.1\nrelease: 1.99.1\ncommit-hash: 0123456789abcdef0123456789abcdef01234567\nhost: x86_64-unknown-linux-gnu";
+        let key = compiler_key(v).unwrap();
+        assert_ne!(key, compiler_key(&v.replace("1.99.1", "1.100.1")).unwrap());
+        assert_ne!(key, compiler_key(&v.replace("x86_64", "aarch64")).unwrap());
+        assert_ne!(key, compiler_key(&v.replace("012345", "abcdef")).unwrap());
+        assert!(compiler_key(&v.replace("x86_64", "../host")).is_err());
+        assert!(compiler_key("unknown").is_err());
+        let target = Path::new("out");
+        assert_eq!(
+            coverage_dir(target, v).unwrap(),
+            target.join("llvm-cov-target").join(key)
+        );
     }
 
     #[test]

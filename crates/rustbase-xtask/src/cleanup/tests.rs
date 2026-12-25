@@ -121,6 +121,22 @@ fn cargo_preview_deduplicates_paths_and_rejects_escapes() {
 }
 
 #[test]
+fn coverage_cleanup_recognizes_compiler_caches_but_refuses_scratch() {
+    let repo = test_repo::empty_dir();
+    let scope = repo.0.join(COVERAGE_DIR);
+    let compiler = scope.join("rustc-1.99.1-0123456789abcdef0123456789abcdef01234567-x86_64-unknown-linux-gnu");
+    write(&compiler.join("debug/deps/test"));
+    assert_eq!(
+        inventory::coverage_targets(&scope, true).unwrap(),
+        std::slice::from_ref(&compiler)
+    );
+    write(&scope.join("debug/deps/legacy"));
+    inventory::coverage_targets(&scope, true).unwrap();
+    write(&compiler.join("scratch/notes"));
+    assert!(inventory::coverage_targets(&scope, true).is_err());
+}
+
+#[test]
 fn keeps_nested_checkouts_out_of_cleanup() {
     let repo = test_repo::empty_dir();
     let w = fixture(&repo.0);

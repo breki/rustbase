@@ -4,7 +4,7 @@ use super::{COVERAGE_DIR, fmt_bytes, fs, is_reparse_or_symlink_meta};
 #[cfg(unix)]
 use std::collections::HashSet;
 use std::io;
-use std::path::{Component, Path};
+use std::path::{Component, Path, PathBuf};
 
 #[derive(Default)]
 pub(super) struct Usage {
@@ -129,22 +129,76 @@ fn children(path: &Path) -> Result<Vec<std::path::PathBuf>, String> {
         .map_err(|error| format!("list {}: {error}", path.display()))
 }
 
-pub(super) fn check_cargo_scope(
+pub(super) fn check_cargo_scope(scope: &Path) -> Result<(), String> {
+    check_profile(scope)?;
+    scope_usage(scope, &mut Usage::default(), true)
+}
+
+/// The parent groups compiler-specific Cargo targets. A legacy Cargo
+/// target owns the parent itself and includes all its children.
+pub(super) fn coverage_targets(
     scope: &Path,
-    coverage: bool,
-) -> Result<(), String> {
-    if coverage {
-        check_layout(scope, &["debug", "release", "tmp"])?;
-        for profile in ["debug", "release"] {
-            let path = scope.join(profile);
-            if directory(scope, &path)? {
-                check_profile(&path)?;
+    apply: bool,
+) -> Result<Vec<PathBuf>, String> {
+    let mut targets = Vec::new();
+    let mut legacy = false;
+    for child in children(scope)? {
+        let meta = metadata(&child)?;
+        if is_reparse_or_symlink_meta(&meta) {
+            return Err(format!(
+                "refusing linked cache entry {}",
+                child.display()
+            ));
+        }
+        let name = child
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or_default();
+        if meta.is_dir() && crate::coverage::is_compiler_cache(name) {
+            if apply {
+                check_coverage_layout(&child)?;
+            }
+            targets.push(child);
+        } else if name == "CACHEDIR.TAG" || meta.is_dir() {
+            legacy = true;
+        }
+    }
+    if apply {
+        scope_usage(scope, &mut Usage::default(), true)?;
+    }
+    if legacy {
+        if apply {
+            check_coverage_layout(scope)?;
+        }
+        return Ok(vec![scope.to_owned()]);
+    }
+    targets.sort();
+    Ok(targets)
+}
+
+fn check_coverage_layout(scope: &Path) -> Result<(), String> {
+    for child in children(scope)? {
+        if !metadata(&child)?.is_dir() {
+            continue;
+        }
+        let name = child
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or_default();
+        match name {
+            "debug" | "release" => check_profile(&child)?,
+            "tmp" => {}
+            _ if scope.file_name().is_some_and(|name| name == COVERAGE_DIR)
+                && crate::coverage::is_compiler_cache(name) => {}
+            _ => {
+                return Err(format!(
+                    "unrecognized directory in cleanup scope: {}",
+                    child.display()
+                ));
             }
         }
-    } else {
-        check_profile(scope)?;
     }
-    scope_usage(scope, &mut Usage::default(), true)
+    Ok(())
 }
 
 fn check_profile(path: &Path) -> Result<(), String> {
