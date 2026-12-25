@@ -34,9 +34,10 @@
 
 use super::gate::{new_locked_versions, parse_cargo_lock};
 use super::io::{cargo_update_precise, git_show};
+use super::registry::Pacer;
 use super::{
-    COOLDOWN_DAYS, Ecosystem, age_in_days, cargo_versions, cargo_yanked,
-    fetch_registry, today_days, version_key,
+    COOLDOWN_DAYS, Ecosystem, age_in_days, cargo_core, cargo_dated_versions,
+    cargo_stable, cargo_yanked, fetch_registry, today_days, version_key,
 };
 use crate::Config;
 use std::collections::{HashMap, HashSet};
@@ -60,9 +61,9 @@ enum CrateStep {
     /// Within the cooldown and the registry lists no aged
     /// version -- nothing to pin to.
     DeadEnd,
-    /// The locked version is absent from the registry listing
-    /// (prerelease, or not published) -- age can't be
-    /// assessed, so the tree can't be certified clean.
+    /// The locked version is missing or has no usable date.
+    /// Exact lookups include prereleases. Only stable versions
+    /// qualify as automatic pin targets.
     Unknown,
 }
 
@@ -84,9 +85,10 @@ fn pin_target(
     versions: &[(String, i64)],
     today: i64,
 ) -> Option<String> {
-    let current_key = version_key(current);
+    let current_key = version_key(cargo_core(current));
     versions
         .iter()
+        .filter(|(version, _)| cargo_stable(version))
         .filter(|(_, day)| age_in_days(*day, today) >= COOLDOWN_DAYS)
         .filter(|(v, _)| version_key(v) < current_key)
         .max_by(|a, b| version_key(&a.0).cmp(&version_key(&b.0)))
@@ -123,8 +125,7 @@ type FetchVersions<'a> = &'a dyn Fn(&str) -> Result<Listing, String>;
 /// A crate's registry listing, as preflight reads it.
 #[derive(Debug, Default)]
 pub(super) struct Listing {
-    /// `(version, publish-day)` for every non-prerelease,
-    /// non-yanked version.
+    /// All dated, non-yanked versions, including prereleases.
     pub versions: Vec<(String, i64)>,
     /// The yanked versions, which no wait can make adoptable.
     pub yanked: Vec<String>,
@@ -319,12 +320,20 @@ fn real_read_lock(cfg: &Config) -> Result<String, String> {
 }
 
 /// A crate's listing from crates.io.
-fn real_fetch_versions(cfg: &Config, name: &str) -> Result<Listing, String> {
-    let json = fetch_registry(cfg, Ecosystem::Cargo, name)?;
-    Ok(Listing {
-        versions: cargo_versions(&json),
-        yanked: cargo_yanked(&json),
-    })
+fn real_fetch_versions(
+    cfg: &Config,
+    name: &str,
+    pacer: &Pacer,
+) -> Result<Listing, String> {
+    let json = fetch_registry(cfg, Ecosystem::Cargo, name, pacer)?;
+    Ok(listing_from_registry(&json))
+}
+
+fn listing_from_registry(json: &serde_json::Value) -> Listing {
+    Listing {
+        versions: cargo_dated_versions(json),
+        yanked: cargo_yanked(json),
+    }
 }
 
 /// `cargo xtask dep-preflight` entry point. Prints what was
@@ -336,7 +345,8 @@ pub fn dep_preflight(cfg: &Config) -> Result<(), String> {
     // commit yet, the path is not tracked, or git is missing.
     let read_lock = || real_read_lock(cfg);
     let baseline_lock = || git_show(&cfg.root, "HEAD", "Cargo.lock");
-    let fetch_versions = |name: &str| real_fetch_versions(cfg, name);
+    let pacer = Pacer::default();
+    let fetch_versions = |name: &str| real_fetch_versions(cfg, name, &pacer);
     let pin = |name: &str, current: &str, target: &str| {
         cargo_update_precise(&cfg.root, name, current, target)
     };
@@ -444,6 +454,36 @@ mod tests {
 
     fn day(y: i64, m: u32, d: u32) -> i64 {
         days_from_civil(y, m, d)
+    }
+
+    #[test]
+    fn exact_locked_versions_include_metadata_and_prereleases() {
+        let today = day(2026, 12, 25);
+        for current in ["1.2.3+spec-1.1.0", "1.2.3+sdk-1.3.268.0", "1.2.3-zed"]
+        {
+            let listing = listing_from_registry(
+                &serde_json::json!({"versions": [
+                    {"num": current, "created_at": "2026-11-25", "yanked": false},
+                    {"num": "1.2.2-zed", "created_at": "2026-10-10", "yanked": false},
+                    {"num": "1.2.1", "created_at": "2026-10-10", "yanked": true},
+                    {"num": "1.2.0", "created_at": "2026-10-10", "yanked": false},
+                    {"num": "1.3.0", "created_at": "2026-10-10", "yanked": false}
+                ]}),
+            );
+            assert_eq!(
+                crate_step(current, &listing.versions, today),
+                CrateStep::Aged
+            );
+            assert_eq!(
+                crate_step(current, &listing.versions, day(2026, 11, 26)),
+                CrateStep::Pin("1.2.0".into())
+            );
+            assert_eq!(
+                crate_step("1.2.3+missing", &listing.versions, today),
+                CrateStep::Unknown
+            );
+            assert_eq!(listing.yanked, ["1.2.1"]);
+        }
     }
 
     #[test]

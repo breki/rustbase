@@ -26,6 +26,7 @@ use crate::Config;
 mod gate;
 mod io;
 mod preflight;
+mod registry;
 
 use io::{fetch_registry, today_days};
 
@@ -65,7 +66,7 @@ const COOLDOWN_DAYS: i64 = 14;
 /// Package registry to query. With the `clap` feature, clap
 /// renders the variants as `npm` / `cargo` and rejects anything
 /// else at the CLI boundary.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
 pub enum Ecosystem {
     /// The npm registry.
@@ -81,7 +82,8 @@ pub fn dep_age(
     package: &str,
     version: Option<&str>,
 ) -> Result<(), String> {
-    let json = fetch_registry(cfg, ecosystem, package)?;
+    let json =
+        fetch_registry(cfg, ecosystem, package, &registry::Pacer::default())?;
     let (resolved, published) = match ecosystem {
         Ecosystem::Npm => npm_version_date(&json, version),
         Ecosystem::Cargo => cargo_version_date(&json, version),
@@ -304,7 +306,8 @@ pub fn dep_age_latest(
     within: Option<&str>,
 ) -> Result<(), String> {
     let line = within.map(parse_within).transpose()?;
-    let json = fetch_registry(cfg, ecosystem, package)?;
+    let json =
+        fetch_registry(cfg, ecosystem, package, &registry::Pacer::default())?;
     let versions = match ecosystem {
         Ecosystem::Npm => npm_versions(&json),
         Ecosystem::Cargo => cargo_versions(&json),
@@ -389,30 +392,38 @@ fn version_key(v: &str) -> Vec<u64> {
         .collect()
 }
 
-/// `(version, publish-day)` for every non-prerelease,
-/// non-yanked crates.io version in the crate document. Entries
-/// with a missing / unparseable `created_at` are skipped (a
-/// bulk scan tolerates junk, unlike the single-version
-/// `cargo_version_date`, which errors).
-fn cargo_versions(json: &Value) -> Vec<(String, i64)> {
+/// Compare the version core separately from prerelease and build metadata.
+fn cargo_core(version: &str) -> &str {
+    version.split(['+', '-']).next().unwrap_or(version)
+}
+
+fn cargo_stable(version: &str) -> bool {
+    !version.split('+').next().unwrap_or(version).contains('-')
+}
+
+/// Exact lookups include published prereleases and build metadata.
+/// A missing date leaves the entry unchecked.
+fn cargo_dated_versions(json: &Value) -> Vec<(String, i64)> {
     json["versions"]
         .as_array()
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|v| {
-                    let num = v["num"].as_str()?;
-                    if num.contains('-') {
-                        return None; // skip prereleases
-                    }
-                    if v["yanked"].as_bool() == Some(true) {
-                        return None;
-                    }
-                    let day = parse_iso_date(v["created_at"].as_str()?).ok()?;
-                    Some((num.to_string(), day))
-                })
-                .collect()
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| {
+            if entry["yanked"].as_bool() == Some(true) {
+                return None;
+            }
+            let version = entry["num"].as_str()?;
+            let day = parse_iso_date(entry["created_at"].as_str()?).ok()?;
+            Some((version.to_owned(), day))
         })
-        .unwrap_or_default()
+        .collect()
+}
+
+/// Only stable releases are eligible for automatic upgrades.
+fn cargo_versions(json: &Value) -> Vec<(String, i64)> {
+    let mut versions = cargo_dated_versions(json);
+    versions.retain(|(version, _)| cargo_stable(version));
+    versions
 }
 
 /// Every yanked version in a crates.io crate document, which
@@ -739,6 +750,17 @@ mod tests {
         ];
         assert_eq!(latest_aged(&all_fresh, today, None), None);
         assert_eq!(latest_aged(&[], today, None), None);
+    }
+
+    #[test]
+    fn stable_cargo_versions_allow_hyphens_only_in_build_metadata() {
+        let json = serde_json::json!({"versions": [
+            {"num": "1.2.3+spec-1.1.0", "created_at": "2026-11-25"},
+            {"num": "1.2.3-zed+sdk-1.0.0", "created_at": "2026-11-25"}
+        ]});
+        let versions = cargo_versions(&json);
+        assert_eq!(versions.len(), 1);
+        assert_eq!(versions[0].0, "1.2.3+spec-1.1.0");
     }
 
     #[test]

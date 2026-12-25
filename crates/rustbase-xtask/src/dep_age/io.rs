@@ -14,7 +14,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
 
-use super::{Ecosystem, percent_encode_segment};
+use super::{Ecosystem, percent_encode_segment, registry::Pacer};
 use crate::Config;
 
 /// Fetch the registry metadata JSON for a package via curl.
@@ -22,6 +22,7 @@ pub(super) fn fetch_registry(
     cfg: &Config,
     ecosystem: Ecosystem,
     package: &str,
+    pacer: &Pacer,
 ) -> Result<Value, String> {
     let package = percent_encode_segment(package);
     let url = match ecosystem {
@@ -30,21 +31,33 @@ pub(super) fn fetch_registry(
             format!("https://crates.io/api/v1/crates/{package}")
         }
     };
+    pacer.get(
+        || pacer.start.elapsed(),
+        std::thread::sleep,
+        || request(cfg, &url),
+        || {
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .ok()
+                .and_then(|d| i64::try_from(d.as_secs()).ok())
+                .unwrap_or_default()
+        },
+    )
+}
+
+fn request(cfg: &Config, url: &str) -> Result<Vec<u8>, String> {
     let output = Command::new("curl")
-        // crates.io rejects requests without a User-Agent.
-        // Bounded timeouts so a reachable-but-hanging registry
-        // cannot stall the `validate` gate indefinitely: a
-        // timeout is a non-zero exit -> Unavailable, which
-        // leaves the dependency unchecked and fails the gate.
         .args([
-            "-sSfL",
+            "-sSL",
             "--connect-timeout",
             "10",
             "--max-time",
             "20",
             "-A",
             &cfg.user_agent,
-            &url,
+            "--write-out",
+            "\n%{http_code}\n%header{retry-after}",
+            url,
         ])
         .output()
         .map_err(|e| format!("failed to run curl (is it installed?): {e}"))?;
@@ -52,8 +65,7 @@ pub(super) fn fetch_registry(
         let stderr = String::from_utf8_lossy(&output.stderr);
         return Err(format!("registry request failed:\n{stderr}"));
     }
-    serde_json::from_slice(&output.stdout)
-        .map_err(|e| format!("failed to parse registry JSON: {e}"))
+    Ok(output.stdout)
 }
 
 /// `git show <base>:<rel>` in `root`. `None` when the path is

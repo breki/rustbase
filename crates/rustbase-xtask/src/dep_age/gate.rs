@@ -32,6 +32,7 @@ use std::fs;
 use serde_json::Value;
 
 use super::io::{git_commit_exists, git_show, git_show_bytes};
+use super::registry::{Cache, Pacer};
 use super::{
     COOLDOWN_DAYS, DateError, Ecosystem, age_in_days, cargo_version_date,
     fetch_registry, npm_version_date, parse_iso_date, today_days,
@@ -338,23 +339,33 @@ pub(super) fn new_locked_versions(
         .collect()
 }
 
+/// Reuse registry responses and request pacing across all lockfiles.
+#[derive(Default)]
+struct Registry {
+    cache: Cache,
+    pacer: Pacer,
+}
+
 /// Network check of one dependency version against the
 /// cooldown. Thin wrapper over the shared fetch + date +
 /// verdict helpers; the branchy logic lives in those
 /// (already unit-tested) pieces.
 fn check_one(
+    registry: &mut Registry,
     cfg: &Config,
     eco: Ecosystem,
     name: &str,
     version: &str,
 ) -> DepOutcome {
-    let json = match fetch_registry(cfg, eco, name) {
+    let json = match registry.cache.lookup(eco, name, || {
+        fetch_registry(cfg, eco, name, &registry.pacer)
+    }) {
         Ok(j) => j,
         Err(e) => return DepOutcome::Unavailable(e),
     };
     let dated = match eco {
-        Ecosystem::Npm => npm_version_date(&json, Some(version)),
-        Ecosystem::Cargo => cargo_version_date(&json, Some(version)),
+        Ecosystem::Npm => npm_version_date(json, Some(version)),
+        Ecosystem::Cargo => cargo_version_date(json, Some(version)),
     };
     let published = match dated {
         Ok((_, p)) => p,
@@ -416,6 +427,7 @@ const NPM_LOCK: Lockfile = Lockfile {
 /// required one is unchecked; so is the file when `base` has no
 /// baseline to diff it against.
 fn collect_changes(
+    registry: &mut Registry,
     cfg: &Config,
     base: &str,
     lock: &Lockfile,
@@ -481,7 +493,7 @@ fn collect_changes(
         let outcome = if allow.contains(&label) {
             DepOutcome::Allowed
         } else {
-            check_one(cfg, eco, &name, &version)
+            check_one(registry, cfg, eco, &name, &version)
         };
         outcomes.push((label, outcome));
     }
@@ -494,33 +506,21 @@ fn collect_changes(
 pub fn check_changed_deps(cfg: &Config, base: &str) -> DepAgeResult {
     let env = std::env::var(&cfg.dep_age_allow_env).ok();
     let (allow, problems) = allowed(cfg, base, env.as_deref());
+    let mut registry = Registry::default();
     let mut outcomes: Vec<(String, DepOutcome)> = Vec::new();
     let mut unchecked: Vec<String> = Vec::new();
 
-    collect_changes(
-        cfg,
-        base,
-        &CARGO_LOCK,
-        &allow,
-        &mut outcomes,
-        &mut unchecked,
-    );
-    collect_changes(
-        cfg,
-        base,
-        &NPM_LOCK,
-        &allow,
-        &mut outcomes,
-        &mut unchecked,
-    );
-    collect_changes(
-        cfg,
-        base,
-        &ROOT_NPM_LOCK,
-        &allow,
-        &mut outcomes,
-        &mut unchecked,
-    );
+    for lock in [&CARGO_LOCK, &NPM_LOCK, &ROOT_NPM_LOCK] {
+        collect_changes(
+            &mut registry,
+            cfg,
+            base,
+            lock,
+            &allow,
+            &mut outcomes,
+            &mut unchecked,
+        );
+    }
 
     let mut result = classify_dep_age(&outcomes, &super::allow_hint(cfg, base));
     // Lockfile-level entries precede the per-dep ones the
@@ -586,6 +586,7 @@ mod tests {
         // so only the unchecked entry keeps it from passing.
         let (mut outcomes, mut unchecked) = (Vec::new(), Vec::new());
         collect_changes(
+            &mut Registry::default(),
             &test_cfg(),
             "HEAD",
             &Lockfile {
@@ -612,6 +613,7 @@ mod tests {
             std::fs::write(repo.0.join("package-lock.json"), text).unwrap();
             let (mut outcomes, mut unchecked) = (Vec::new(), Vec::new());
             collect_changes(
+                &mut Registry::default(),
                 &cfg,
                 "HEAD",
                 &ROOT_NPM_LOCK,
@@ -638,6 +640,7 @@ mod tests {
         let cfg = Config::for_project("t", repo.0.clone());
         let (mut outcomes, mut unchecked) = (Vec::new(), Vec::new());
         collect_changes(
+            &mut Registry::default(),
             &cfg,
             "HEAD",
             &ROOT_NPM_LOCK,
@@ -652,6 +655,7 @@ mod tests {
     fn a_missing_optional_lockfile_means_no_such_ecosystem() {
         let (mut outcomes, mut unchecked) = (Vec::new(), Vec::new());
         collect_changes(
+            &mut Registry::default(),
             &test_cfg(),
             "HEAD",
             &Lockfile {
@@ -741,6 +745,7 @@ mod tests {
         let allow: HashSet<String> = ["left-pad@1.3.0".to_string()].into();
         let (mut outcomes, mut unchecked) = (Vec::new(), Vec::new());
         collect_changes(
+            &mut Registry::default(),
             &cfg,
             "HEAD",
             &ROOT_NPM_LOCK,
