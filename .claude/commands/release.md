@@ -1,6 +1,6 @@
 ---
 description: Cut a SemVer release from accumulated [Unreleased] CHANGELOG entries
-allowed-tools: Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git add:*), Bash(git commit:*), Bash(git tag:*), Bash(git describe:*), Bash(cargo xtask validate*), Bash(cargo -q xtask validate*), Bash(cargo xtask audit*), Bash(cargo -q xtask audit*), Bash(cargo clippy:*), Bash(rustc -vV), Bash(rustup target list:*), Bash(rustup target add:*), Bash(cargo update:*), Bash(cargo xtask changelog*), Bash(cargo -q xtask changelog*), Bash(cargo xtask version-sync*), Bash(cargo -q xtask version-sync*), Bash(cargo xtask verify-release-tag*), Bash(cargo -q xtask verify-release-tag*), Bash(git ls-files:*), Read, Edit, AskUserQuestion, Skill(review)
+allowed-tools: Bash(gh run:*), Bash(gh api:*), Bash(git rev-parse:*), Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git add:*), Bash(git commit:*), Bash(git tag:*), Bash(git describe:*), Bash(cargo xtask validate*), Bash(cargo -q xtask validate*), Bash(cargo xtask audit*), Bash(cargo -q xtask audit*), Bash(cargo clippy:*), Bash(rustc -vV), Bash(rustup target list:*), Bash(rustup target add:*), Bash(cargo update:*), Bash(cargo xtask changelog*), Bash(cargo -q xtask changelog*), Bash(cargo xtask version-sync*), Bash(cargo -q xtask version-sync*), Bash(cargo xtask verify-release-tag*), Bash(cargo -q xtask verify-release-tag*), Bash(git ls-files:*), Read, Edit, AskUserQuestion, Skill(review)
 ---
 
 Cut a SemVer release: bump the version, promote the
@@ -151,9 +151,16 @@ Resolve all paths and run all checks in the releasing project.
      `check --target` compiles and runs no lints, so it
      proves the build and says nothing about the lints, so a
      green cross-target check can still hide a lint failure.
-     No linker for the other
-     platform is needed -- only the cfg analysis and lints
-     run -- so this costs seconds on a warm target dir.
+     If host-specific tools prevent cross-linting, use the project's
+     native CI preflight for that target. Require a successful Clippy
+     job for the exact candidate SHA before tagging. Check the SHA
+     with `git rev-parse HEAD` and the run with
+     `gh run view <id> --json headSha,event,jobs,conclusion`.
+     Require a clean tree and a successful target-specific job.
+     A different SHA, skipped job or test-only run blocks the tag.
+     For Rustbase, use the manual Release workflow's Native Clippy
+     matrix. When release bookkeeping is still pending, defer the
+     native check to step 10 on the final committed candidate.
    - **Standalone `cargo -q xtask audit`.** `validate`'s audit
      step degrades to a *warning* on a missing tool or an
      unreachable advisory DB, so "Validate OK" does **not**
@@ -189,7 +196,14 @@ Resolve all paths and run all checks in the releasing project.
      )"
      ```
 
-10. **Tag** -- the tag must be **annotated**, never
+10. **Tag** -- if step 8 requires native preflight, first verify
+    the target's successful Clippy job on the release commit from
+    step 9. The operator can push that commit to a temporary branch
+    and dispatch the manual Release workflow on that branch. Use the
+    run ID to check the SHA and target job. Keep the release commit
+    untagged until the operator supplies the result.
+
+    The tag must be **annotated**, never
     lightweight (`git tag vX.Y.Z`): the release identification
     command `git describe --exact-match --match 'v*' HEAD` sees
     annotated tags by default. Whether it is also
@@ -238,7 +252,9 @@ Resolve all paths and run all checks in the releasing project.
         release commit, so there is no hand finish; ask the
         operator.
 
-    Do not push; the user pushes when ready.
+    Do not push; the user pushes when ready. After the operator's
+    push, follow **Post-push CI checks** in the shared canon for
+    the release SHA and tag.
 
 11. **Tell the user what to do next** -- print:
     - The new version and tag name, and whether the tag is

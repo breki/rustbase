@@ -29,7 +29,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
 
       - name: Install Rust
         run: rustup show active-toolchain || rustup toolchain install
@@ -39,7 +39,7 @@ jobs:
       # so old archives containing target are not restored. To reduce
       # test build size, set CARGO_PROFILE_TEST_DEBUG and CARGO_INCREMENTAL
       # to "0" in this job's env.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -64,7 +64,7 @@ jobs:
     name: Dependency cooldown
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0   # the base commit must be present
 
@@ -74,8 +74,8 @@ jobs:
       # A pull request is checked out as a merge commit, so diffing
       # against the base branch's commit gives exactly the PR's
       # changes. A push diffs against the previous tip; a new
-      # branch (all-zero `before`) or `workflow_call` falls back to
-      # the parent. Values go through `env`, never into the script.
+      # branch (all-zero before) or manual run without a base uses
+      # the parent. A called workflow inherits its event's base.
       - name: Cooldown on changed dependencies
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
@@ -89,6 +89,15 @@ jobs:
           case "$base" in
             ""|0000000000000000000000000000000000000000) base="HEAD^" ;;
           esac
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            if [ "$base" != "HEAD^" ]; then
+              git fetch --no-tags origin "$base" || true
+            fi
+            if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+              echo "::error::Dependency comparison base is unavailable: $base"
+              exit 1
+            fi
+          fi
           echo "Diffing lockfiles against $base"
           cargo xtask dep-age-check --base "$base"
 
@@ -96,7 +105,7 @@ jobs:
     name: Format
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
       - name: Install Rust
         run: rustup show active-toolchain || rustup toolchain install
       # The read-only form. `cargo xtask fmt` rewrites files in
@@ -109,10 +118,10 @@ jobs:
     name: Clippy
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
       - name: Install Rust
         run: rustup show active-toolchain || rustup toolchain install
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -134,7 +143,7 @@ jobs:
     name: Licences
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
 
       - name: Install Rust
         run: rustup show active-toolchain || rustup toolchain install
@@ -147,7 +156,7 @@ jobs:
       # reports `Deny OK` for anything, and `restore-keys` would
       # make a stale default-branch entry reachable from any PR run.
       # Only `target` is cached, which the gate never reads.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6.1.0
         with:
           path: target
           key: ${{ runner.os }}-deny-target-${{ hashFiles('**/Cargo.lock') }}
@@ -188,14 +197,14 @@ jobs:
     name: Frontend
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
 
       - name: Install Rust
         run: rustup show active-toolchain || rustup toolchain install
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7.2.0
         with:
-          node-version: 20
+          node-version: 22
 
       # `npm ci` from **inside** `frontend/`, not
       # `npm --prefix frontend ci` from the repo root: the latter

@@ -149,6 +149,27 @@ argument behind it, the alternatives rejected -- belongs in
 future editor rather than a reader goes there too, in an
 architecture-level doc.
 
+## Post-push CI checks
+
+For issues and releases, inspect every run for the pushed commit.
+Fetch all pages and wait for each matching run.
+`gh api --paginate 'repos/{owner}/{repo}/actions/runs?head_sha=<sha>'`
+For a release tag, verify the run also names the expected tag.
+If a run has yet to appear, check again. Report missing runs or
+inaccessible logs as unverified.
+
+- List jobs across attempts with
+  `gh api --paginate 'repos/{owner}/{repo}/actions/runs/<id>/jobs?filter=all'`.
+- Read each job's annotations with
+  `gh api --paginate 'repos/{owner}/{repo}/check-runs/<job-id>/annotations'`.
+- Inspect the logs for each attempt with
+  `gh run view <id> --attempt <n> --log`, including successful jobs.
+  Search for warning annotations, compiler warnings and action notices.
+
+Report each distinct warning, the affected job and attempt, and its
+impact. Check the latest result separately from earlier attempts.
+A successful conclusion alone leaves the warning check incomplete.
+
 ## Test-Driven Development
 
 TDD is the default discipline for functional changes,

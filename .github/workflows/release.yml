@@ -41,6 +41,29 @@ jobs:
   ci:
     uses: ./.github/workflows/ci.yml
 
+  # Native preflight for targets whose build scripts need host tools.
+  # The operator checks these jobs against the exact release candidate.
+  native-clippy:
+    if: github.event_name == 'workflow_dispatch'
+    name: Native Clippy (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+          - os: macos-latest
+            target: aarch64-apple-darwin
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Install Rust
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Clippy
+        run: cargo clippy --locked --workspace --all-targets --target ${{ matrix.target }} -- -D warnings
+
   # The `validate` gates that every-push CI leaves out.
   #
   # They run here and not in ci.yml because each needs a tool the
@@ -67,7 +90,7 @@ jobs:
     needs: ci
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
 
       - name: Install Rust
         run: |
@@ -108,7 +131,7 @@ jobs:
           cargo install --locked --force cargo-audit@0.22.2
           cargo audit --version
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6.1.0
         with:
           path: |
             ~/.cargo/registry

@@ -1,7 +1,7 @@
 ---
 description: Work a GitHub issue end to end -- verify it is still real, settle the approach, implement with TDD, review, and open a PR that says what was not verified
 argument-hint: "<issue number>"
-allowed-tools: Bash(gh issue:*), Bash(gh pr:*), Bash(gh run:*), Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git show:*), Bash(git branch:*), Bash(git checkout:*), Bash(git fetch:*), Bash(git pull:*), Bash(git push:*), Bash(git rm:*), Bash(git merge-base:*), Bash(git add -N:*), Bash(git reset --:*), Bash(git ls-files:*), Bash(cargo xtask*), Bash(cargo -q xtask*), Bash(rustup update:*), Bash(wc:*), Bash(grep:*), Read, Write, Edit, Glob, Grep, Agent, AskUserQuestion, Skill(commit), Skill(review), Skill(todo)
+allowed-tools: Bash(gh issue:*), Bash(gh pr:*), Bash(gh run:*), Bash(gh api:*), Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git show:*), Bash(git branch:*), Bash(git checkout:*), Bash(git fetch:*), Bash(git pull:*), Bash(git push:*), Bash(git rm:*), Bash(git merge-base:*), Bash(git add -N:*), Bash(git reset --:*), Bash(git ls-files:*), Bash(cargo xtask*), Bash(cargo -q xtask*), Bash(rustup update:*), Bash(wc:*), Bash(grep:*), Read, Write, Edit, Glob, Grep, Agent, AskUserQuestion, Skill(commit), Skill(review), Skill(todo)
 ---
 
 Work the GitHub issue given as the argument, from reading it to
@@ -202,10 +202,8 @@ changes.
 
 ### 11. Watch CI, and separate new failures from old
 
-Watch the run in the background, picking it by the pushed
-commit's hash rather than "latest" (a new run can take seconds to
-appear): take the hash from `git log -1 --format=%H`, find the
-run with `gh run list --commit <hash>`, then `gh run watch <id>`.
+Follow **Post-push CI checks** in the shared canon for each push.
+Use the pushed commit's hash from `git log -1 --format=%H`.
 A red step is not automatically yours: compare against `main`,
 and when it already failed there, say so rather than fixing it
 silently or letting it read as a regression.
