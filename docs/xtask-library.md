@@ -183,7 +183,7 @@ bookkeeping commit, like `/release`'s, not one made through
    `rustbase-xtask-v*` tag that touch the library
    (`git log rustbase-xtask-vX.Y.Z.. -- crates/rustbase-xtask`). A
    bump that leaves the range of the requirement `xtask/Cargo.toml`
-   puts on the library (`version = "0.2"`) -- a minor bump while the
+   puts on the library (`version = "0.5"`) -- a minor bump while the
    version is `0.x`, or a major one -- also raises that requirement
    to the new `0.y` (or `x`); otherwise cargo stops every command
    with "failed to select a version for the requirement". Run
@@ -226,7 +226,7 @@ the library is a possible later step, not part of this plan.
 | `validate` | step runner; each gate supplies its `step()` (done, #5). The runner, the `Step` type and the standard gate list moved into the library as `step` (#8); a project inserts its own steps, and the library's feature-gated ones (`frontend::steps`, #44) |
 | `frontend*` | extracted (#44): `frontend`, behind the library's `frontend` feature (default off), with its four `frontend-*` subcommands in `cli::FrontendCommand`; the folder is `Config::frontend_dir`, found from `root`. The JS tools stay the project's npm dev dependencies. Each run's whole output goes to `target/frontend-<gate>.log`, which a failure names, rather than being parsed (#55) |
 | `deploy*` | keep (#10). The template's deploy is a push: `cargo xtask deploy` ships the source over ssh, builds on the host and swaps the files in. No downstream runs it. bombyx, clockdump and kozmotic carry it unused (no `.deploy`, no `deploy/`); hoard rewrote it, with its own `deploy_guard` and `deploy_remote`; jutro replaced it with a binary that upgrades itself, and has no deploy guard. The candidate pieces -- `deploy_remote` (ssh/scp), the deploy guard (`deploy_guard`), the staged swap and the post-start check -- each had one user at most, so hooks would be shaped around hoard alone (checked 2026-10-21). The self-upgrade engine jutro copied from silkboard, another downstream app, is a crate of its own, `rustbase-updater` (#58), not part of this library |
-| `backfeed`, `feedback`, `sync` | template-maintenance tools; stay in the template |
+| `backfeed`, `feedback`, `sync` | Backfeed stays in Rustbase. The library supplies feedback and sync through `template-tools`. |
 
 Downstream-only modules, evaluated for the library (#8). Each uses
 only std and `serde_json` beyond its project's own helpers.
@@ -295,19 +295,15 @@ bullets. The steps, in the order clockdump took them:
    `rustbase-xtask-vX.Y.Z` for the version you will pin, not from
    `main`, which can call library code that version lacks. Its
    `main.rs` flattens the library's `cli::LibCommand` into its own
-   `XCommand`, and `validate.rs` runs the library's
-   `step::standard` gate list, so the downstream's vendored gate
-   modules go and nothing replaces them; the frontend gates are the
-   library's too, under its `frontend` feature. Take every file, the
-   deploy and backfeed modules included: `main.rs` and
-   `sync.rs` call into them, and `cargo xtask clippy` compiles each
-   feature group. A module of the project's own (hoard's deploy
-   pipeline, jutro's `worktree`, an architecture lint) stays: its
-   subcommand becomes an `XCommand` variant in `main.rs` beside the
-   flattened `LibCommand`, and its gate a step placed with
-   `step::insert_after` in `validate.rs` ("Optional xtask features"
-   in `CLAUDE.md`), and both files join step 9's merged list. The
-   cases met so far, each with the project it came from:
+   `XCommand`, and `validate.rs` calls `validate::run`. Remove vendored
+   copies of shared gates and template commands after verifying parity.
+   Keep the project's own modules and any deployment logic it uses.
+   Omit `backfeed.rs`, the `mod backfeed` declaration, the
+   `BackfeedDiff` and `BackfeedRecord` variants and their match arms.
+   Rustbase runs these commands on downstream feedback.
+   Add a local command as an `XCommand` variant and its gate as a
+   step in `Plan::after_fmt`. Include both files in step 9's merged list.
+   The cases met so far, each with the project it came from:
    - A project module named like a template one (hoard's five
      `deploy*.rs`) is kept in place of the template's, under the same
      feature; step 9 lists it as kept, never synced.
@@ -332,12 +328,27 @@ bullets. The steps, in the order clockdump took them:
 2. **`xtask/Cargo.toml`**: take the template's, then leave the
    feature groups the project does not use out of `default` and drop
    the `path` from the library dependency, leaving
-   `rustbase-xtask = { version = "0.2", features = ["clap"] }` (the
-   downstream has no copy of the crate; the xtask `frontend` feature
-   adds the library's `frontend` one). The rest of the file is
-   needed: `clean-cache` names the optional `windows-sys`
-   dependency, and the Deny gate wants the `license` field. The
-   template's has no `rust-version`; dropping an old one can surface
+   `rustbase-xtask = { version = "=0.5.0", features = ["clap"] }`
+   for the 0.5.0 example. Choose the published version and its
+   corresponding features together. Keep the xtask licence field
+   for Deny. In 0.5.0, forward the local features as follows.
+
+   ```toml
+   [features]
+   default = ["clean-cache", "template-tools"]
+   clean-cache = ["rustbase-xtask/clean-cache"]
+   template-tools = ["rustbase-xtask/template-tools"]
+   frontend = ["rustbase-xtask/frontend"]
+   ```
+
+   The library owns the Windows dependency. Remove the local cleaner,
+   its CLI variant and dispatch, and any direct `windows-sys` dependency
+   used only by that cleaner. Use `cargo xtask cleanup` for the report
+   and `cargo xtask cleanup --apply --tier incremental` for the former
+   incremental cleanup. The shared template commands are `feedback-add`
+   and `sync-candidates`. Rustbase maintains backfeed upstream.
+
+   The template's has no `rust-version`; dropping an old one can surface
    Clippy lints it held back (jutro's 1.85 hid four `collapsible_if`
    let-chain suggestions). Those fixes belong to the migration,
    because the migration removed the cap; a lint that a newer stable
@@ -368,16 +379,13 @@ bullets. The steps, in the order clockdump took them:
    names `fresh-reader-log.md`: a project with other reviewer logs
    sets its own list (jutro: no fresh-reader, plus `mobileux-log.md`
    and `dogfooder-log.md`).
-4. **`validate.rs`**: the gates the old vendored `validate.rs` did
-   not run can be left out, so the migration keeps the gates the
-   project had. Compare its steps with `step::names` in
-   `crates/rustbase-xtask/src/step.rs`, write the difference as a
-   local list of `step::names::*` constants (clockdump's `DEFERRED`:
-   Canon, Records, Scripts, Doc, Deny), and remove them with
-   `steps.retain(|s| !DEFERRED.contains(&s.name()))` **after** any
-   `insert_after`: the template anchors the frontend gates on Deny,
-   so filtering first leaves no anchor and `validate` fails at
-   startup. Adopt the left-out gates later, one change each, or
+4. **`validate.rs`** uses `validate::run` with a `validate::Plan`.
+   Forward `check` and `skip`, place extra steps in `after_fmt` and
+   list any deferred standard gates by name in `excluded`. Compare
+   the resulting order and CLI hints with the old pipeline using
+   `validate::steps`. Test the workspace-test fallback with
+   `--skip coverage` and the feature combinations used by CI.
+   Adopt the left-out gates later, one change each, or
    some now, as kozmotic did with three. Dep-age needs the CI job and
    variable in step 7. Audit needs its findings fixed first (kozmotic
    had 10 TLS advisories; hoard 16 npm ones). hoard's
@@ -385,11 +393,9 @@ bullets. The steps, in the order clockdump took them:
    enough for the cooldown; the fixes were newer than those pins, so
    breki/hoard#2 raised the pins to fixed versions that had since
    aged. Scripts was worth taking because kozmotic's release job runs
-   a script by path. Deferring Deny breaks the template's test
-   `frontend_steps_follow_the_feature_and_sit_after_deny`, which
-   unwraps Deny's position and so panics. The frontend gates then
-   follow the last kept gate before Deny (Doc, unless Doc is
-   deferred too); rewrite the test to find that gate (jutro).
+   a script by path. When deferring Deny, check that frontend
+   gates still follow the last retained static gate and that the
+   project's tests expect that order.
 
    Names are not behaviour. Compare each vendored gate module with
    its library counterpart for anything the library does not do -- a
@@ -413,10 +419,8 @@ bullets. The steps, in the order clockdump took them:
      `i = step::position(&steps, names::DEP_AGE)`. From
      `rustbase-xtask` 0.2.0 Dep-age fails that way in every project
      (#47), so a project on 0.2.0 drops that replacement.
-   - **Options the old `validate` took** live in the project's
-     `main.rs` and `validate.rs`, not the library. The template's
-     `validate` takes `--skip <gate>` (#48, see `/validate`), so a
-     project drops its own skip option unless it does more.
+   - **Options the old `validate` took** remain in the project's CLI.
+     Pass `--skip` and `--check` into the shared plan as above.
 
    jutro's comparison found six, none needing code in `validate.rs`
    today; its canon names the workarounds:
@@ -457,9 +461,10 @@ bullets. The steps, in the order clockdump took them:
      variable of the same name (Settings, then Variables). Set the
      variable before the migration's own PR runs the job, and clear
      its entries once the 14 days pass. A project without the job
-     copies bombyx's (`dep-age` in its `.github/workflows/ci.yml`,
-     breki/bombyx#196), not the template's, which fails on a base it
-     cannot fetch (`dep-age-ci-unreachable-base` in `docs/todo.md`).
+     copies the template's `dep-age` job in `.github/workflows/ci.yml`.
+     It fetches the exact recorded base when missing and stops with
+     the SHA if the commit is unavailable. A parent-only comparison
+     could miss earlier dependency changes in a multi-commit push.
      The allow-list name in it -- the `env:` key and the `vars.`
      name -- becomes `<NAME>_DEP_AGE_ALLOW`.
    - On record, with `rustbase-xtask` 0.2.2 or later: a
@@ -485,18 +490,18 @@ bullets. The steps, in the order clockdump took them:
 9. **Bring the project's canon in step**: docs naming the deleted
    modules (`coverage.rs`'s regex), its `template-feedback.md` and
    `/template-sync` rules where they say to skip `xtask` files, and
-   its `CLAUDE.md` gate list. Every `xtask` file is now synced: the
-   template's copy verbatim, except these, which are merged. Write
+   its `CLAUDE.md` gate list. Record the omission of `backfeed.rs`
+   and keep the two backfeed commands out of subsequent syncs. Write
    the list into the downstream's `/template-sync` command file, as
    bombyx did beside its rules for new tooling:
    - `xtask/Cargo.toml`, always: the template's has the `path`
      dependency and its own `default` features (step 2).
    - `xtask/src/helpers.rs`, always: the project's settings (step 3).
-   - `xtask/src/validate.rs`, when it holds project steps or a
-     `DEFERRED` list (steps 1 and 4).
-   - `xtask/src/main.rs`, when it holds project commands (step 1) or
-     the project denies `missing_docs`, since the template's has no
-     crate doc comment (bombyx).
+   - `xtask/src/validate.rs`, when it holds project steps or
+     `Plan::excluded` entries (steps 1 and 4).
+   - `xtask/src/main.rs`, always. Preserve the downstream command
+     selection, including the backfeed omission, and any local
+     crate documentation.
    - Any other file holding a project module.
 
    Kept, never synced: a project module that replaces a template one

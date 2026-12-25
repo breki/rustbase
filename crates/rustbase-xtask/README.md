@@ -20,7 +20,7 @@ general-purpose xtask library.
 ```toml
 # xtask/Cargo.toml
 [dependencies]
-rustbase-xtask = { version = "0.4", features = ["clap"] }
+rustbase-xtask = { version = "=0.5.0", features = ["clap"] }
 ```
 
 ```rust,ignore
@@ -74,7 +74,7 @@ screenshot output directory, and origin of the running dev server.
 
 ## Cache cleanup
 
-The `clean-cache` feature exposes `cargo xtask cleanup` through the
+With 0.5.0, the `clean-cache` feature exposes `cargo xtask cleanup` through the
 flattened library CLI. Run it without arguments to see the workspace's
 build directories and the available tiers. Select a tier to preview
 its scope and size. Add `--apply` to clean that one tier.
@@ -98,6 +98,11 @@ outside the selected scope stay available. Targets outside the
 workspace and separate build directories are report-only. Applying a
 tier requires Cargo metadata with matching target and build directories.
 The coverage tier uses the default coverage target and build directories.
+Starting in 0.5.1, the coverage gate groups reusable targets under
+`llvm-cov-target` by compiler release, commit and host. Explicit
+coverage directory overrides take precedence. The coverage tier
+previews all recognized targets together and refuses to apply with
+custom coverage paths.
 On Windows a debug clean that would remove the running xtask prints a
 standalone Cargo command to run after xtask exits.
 

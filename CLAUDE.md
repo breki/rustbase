@@ -579,6 +579,15 @@ it in validation. An optional gate also takes
 - its `XCommand` variant and `match` arm there;
 - its entry, and its `use`, in `xtask/src/validate.rs`.
 
+## CI test caches
+
+The test job saves compiled files to speed up small builds. If native
+artifacts crowd out the test run or take longer to restore than to
+rebuild, cache only Cargo's registry and Git downloads. Remove
+`target` from the test cache and change both the key and restore
+prefix so old archives stay unused. See the test job in
+`.github/workflows/ci.yml` for the matching profile settings.
+
 ## Supply-chain hygiene
 
 Use the shared supply-chain guidance. This workspace has Rust and npm

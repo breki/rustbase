@@ -73,6 +73,22 @@ individual projects.
 
 ## Resolved
 
+### tf-2026-12-25-correct-the-cleanup-migration-example -- Correct the cleanup migration example
+
+Surfaced from Keybred’s template feedback (2026-12-25). The 0.5.0 example forwards clean-cache to the library and documents the preview and incremental tier. The library owns its Windows dependency.
+
+### tf-2026-12-25-require-native-clippy-for-host-bound-builds -- Require native Clippy for host-bound builds
+
+Surfaced from Keybred’s template feedback (2026-12-25). The manual release workflow offers a native Clippy matrix. The release procedure requires a successful target job for the exact release commit.
+
+### tf-2026-12-25-inspect-successful-ci-jobs-for-warnings -- Inspect successful CI jobs for warnings
+
+Surfaced from Keybred’s template feedback (2026-12-25). Issues and releases now share a post-push check for every job, its annotations and logs across attempts.
+
+### tf-2026-12-25-use-node-24-actions-in-ci-and-release -- Use Node 24 actions in CI and release
+
+Surfaced from Keybred’s template feedback (2026-12-25). The checkout, cache and setup-node actions now run on Node 24. The frontend still uses the project’s Node 22 toolchain.
+
 ### tf-2026-12-17-keep-ci-test-caches-small -- Keep CI test caches small
 
 Surfaced from Keybred’s template feedback (2026-12-17). CI test caches that

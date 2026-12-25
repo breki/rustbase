@@ -140,21 +140,6 @@ std::error::Error. Failure (lib.rs) already implements Error and From<String>.
 Switching the public signatures to Result<_, Failure> is a breaking change, so
 it waits for 0.2; the crate docs state the 0.x limitation.
 
-### dep-age-ci-unreachable-base
-
-**Summary:** dep-age CI job fails on a base no fetched ref reaches
-
-The `dep-age` job in `.github/workflows/ci.yml` passes `github.event.before`
-straight to `dep-age-check --base`. Under release.yml's `workflow_call` the
-event is the caller's tag push, so `before` is that tag's previous object. A
-force-pushed release tag, or a force-push to `main`, gives a `before` the
-checkout does not have, so the standalone command fails and a replayed release
-is blocked. bombyx fixed its copy (breki/bombyx#196): fetch the base by hash,
-and only if that fails warn and pass `--base HEAD^`; under `bash -e` the fetch
-needs `|| true`. Take that fix, correct the job's comment (it says
-`workflow_call` falls back to the parent), and tell kozmotic, which copied the
-job.
-
 ### xtask-glue-template-drift
 
 **Summary:** Template xtask glue: four small defects found migrating bombyx
@@ -180,33 +165,3 @@ only when no filter matched. `cargo xtask frontend-test App zzznomatch` reports
 OK without saying zzznomatch matched nothing. Making each filter count needs a
 check per filter, for example `vitest list --filesOnly <filter>` before the run.
 Found while reviewing commit bd8fb5f (the no-match fix).
-
-### coverage-artifacts-by-toolchain
-
-**Summary:** Isolate coverage artifacts by Rust toolchain
-
-Keybred reproduced stale test binaries after switching from Rust 1.99.1 to
-1.100.1. The binaries survived cargo llvm-cov clean --workspace. Moving them
-aside raised coverage from 88.0% to 94.0% with unchanged tests. Compare this
-reproduction with rustbase issue #81 and determine whether to isolate
-instrumented artifacts by toolchain or report only on binaries built in the
-current run.
-
-### cooldown-exact-suffixed-versions
-
-**Summary:** Check cooldown for exact suffixed Cargo versions
-
-Keybred reported preflight lookup failures for locked published Cargo versions
-with build metadata or prerelease suffixes, including spirv 0.3.0+sdk-1.3.268.0,
-toml 1.2.3+spec-1.1.0, and -zed releases. Verify each shape with registry
-fixtures and keep exact-version lookup separate from the stable-version filter
-for latest-aged and pin targets.
-
-### cooldown-registry-request-throttling
-
-**Summary:** Handle registry rate limits in cooldown checks
-
-Keybred saw HTTP 429 responses when the dependency cooldown gate repeated the
-registry requests from preflight for a large adoption. Evaluate short-lived
-metadata reuse, shared request pacing, or Retry-After handling for the repeated
-checks. Preserve the gate failure when registry metadata cannot be verified.

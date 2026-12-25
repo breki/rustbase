@@ -30,9 +30,9 @@ downstream-head = "ab709316f9002b5d711cd3c0d83e59166f4ffbd4"
 last-run = "2026-07-24"
 
 [keybred]
-watermark = "2026-12-17"
-downstream-head = "416cb4fc2d259a84728a99ba347e240bd5b60f7f"
-last-run = "2026-12-17"
+watermark = "2026-12-25"
+downstream-head = "aa660e22c684ad4ed88d99256f70bc27d5dc506f"
+last-run = "2026-12-25"
 
 [ledgerstone]
 watermark = "2026-07-16"
