@@ -300,7 +300,9 @@ bullets. The steps, in the order clockdump took them:
    Keep the project's own modules and any deployment logic it uses.
    Omit `backfeed.rs`, the `mod backfeed` declaration, the
    `BackfeedDiff` and `BackfeedRecord` variants and their match arms.
-   Rustbase runs these commands on downstream feedback.
+   Omit `sync_review.rs`, `mod sync_review` and the `SyncReview`
+   variant and match arm as well. These commands use the upstream
+   ledger. Run `sync-review` from the trusted Rustbase checkout.
    Add a local command as an `XCommand` variant and its gate as a
    step in `Plan::after_fmt`. Include both files in step 9's merged list.
    The cases met so far, each with the project it came from:
@@ -490,8 +492,8 @@ bullets. The steps, in the order clockdump took them:
 9. **Bring the project's canon in step**: docs naming the deleted
    modules (`coverage.rs`'s regex), its `template-feedback.md` and
    `/template-sync` rules where they say to skip `xtask` files, and
-   its `CLAUDE.md` gate list. Record the omission of `backfeed.rs`
-   and keep the two backfeed commands out of subsequent syncs. Write
+   its `CLAUDE.md` gate list. Keep the upstream-only modules and
+   commands from step 1 out of subsequent syncs. Write
    the list into the downstream's `/template-sync` command file, as
    bombyx did beside its rules for new tooling:
    - `xtask/Cargo.toml`, always: the template's has the `path`
@@ -500,7 +502,7 @@ bullets. The steps, in the order clockdump took them:
    - `xtask/src/validate.rs`, when it holds project steps or
      `Plan::excluded` entries (steps 1 and 4).
    - `xtask/src/main.rs`, always. Preserve the downstream command
-     selection, including the backfeed omission, and any local
+     selection, including the upstream-only omissions, and any local
      crate documentation.
    - Any other file holding a project module.
 

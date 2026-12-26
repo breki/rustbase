@@ -71,11 +71,12 @@ struct LedgerEntry {
 
 impl Ledger {
     /// The recorded watermark date for `name`, if any.
+    fn entry(&self, name: &str) -> Option<&LedgerEntry> {
+        self.entries.iter().find(|row| row.name == name)
+    }
+
     fn watermark(&self, name: &str) -> Option<&str> {
-        self.entries
-            .iter()
-            .find(|e| e.name == name)
-            .and_then(|e| e.watermark.as_deref())
+        self.entry(name).and_then(|row| row.watermark.as_deref())
     }
 
     /// Insert or update `name`'s row. `downstream_head` is only
@@ -308,7 +309,10 @@ fn entries_in_scope(md: &str, watermark: Option<&str>) -> Vec<String> {
 /// needed for worktree-style layouts where the checkout lives
 /// at `<project>/<branch>` (e.g. `../ledgerstone/main`), whose
 /// basename `main` is a poor, collision-prone ledger key.
-fn downstream_name(path: &str, name_override: Option<&str>) -> String {
+pub(super) fn downstream_name(
+    path: &str,
+    name_override: Option<&str>,
+) -> String {
     if let Some(name) = name_override {
         return name.to_string();
     }
@@ -367,6 +371,29 @@ fn load_ledger() -> Ledger {
     match fs::read_to_string(ledger_path()) {
         Ok(text) => parse_ledger(&text),
         Err(_) => Ledger::default(),
+    }
+}
+
+/// Keep the ledger's commit and date independent. The former bounds
+/// Git history while the latter selects feedback, including same-day entries.
+pub(super) struct ReviewFeedback {
+    pub downstream_head: Option<String>,
+    pub watermark: Option<String>,
+    pub entries: Vec<String>,
+}
+
+pub(super) fn review_feedback(
+    ledger: &str,
+    name: &str,
+    feedback: &str,
+) -> ReviewFeedback {
+    let ledger = parse_ledger(ledger);
+    let entry = ledger.entry(name);
+    let watermark = entry.and_then(|row| row.watermark.clone());
+    ReviewFeedback {
+        downstream_head: entry.and_then(|row| row.downstream_head.clone()),
+        entries: entries_in_scope(feedback, watermark.as_deref()),
+        watermark,
     }
 }
 

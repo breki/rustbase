@@ -26,8 +26,8 @@ whoholds = ["rustbase-xtask/whoholds"]
 deploy = []
 # The commands behind `/template-sync`, `/template-improve` and
 # `/template-backfeed`: `sync-candidates`, `feedback-add`,
-# `backfeed-diff`, `backfeed-record`. A derived project keeps it
-# to go on syncing and logging feedback.
+# `backfeed-diff`, `backfeed-record` and `sync-review`. Downstream
+# projects keep the library feature for syncing and logging feedback.
 template-tools = ["rustbase-xtask/template-tools"]
 # `clean-cache`: exposes the shared workspace cleanup command
 # (never following a symlink or, on Windows, a reparse point), a

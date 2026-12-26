@@ -236,7 +236,8 @@ a fresh empty `[Unreleased]` above it.
 
 ## Template tooling: determinism vs judgment
 
-The template-maintenance workflows (`/template-sync`,
+The template-maintenance workflows (`/template-sync-review`,
+`/template-sync`,
 `/template-backfeed`, `/template-improve`) split their work
 into two kinds, and the split is load-bearing:
 
@@ -251,7 +252,8 @@ into two kinds, and the split is load-bearing:
   deciding apply/skip, merging code, writing prose. This is
   what the commands hand back to the agent.
 
-Concretely: `backfeed-diff` (delta since the ledger
+Concretely: `sync-review` (committed history in both directions),
+`backfeed-diff` (delta since the ledger
 watermark), `backfeed-record` (advance the watermark),
 `feedback-add` (append with a `tf-<date>-<slug>` ID), and
 `sync-candidates` (categorized diff minus the never-sync set)

@@ -13,6 +13,8 @@ mod deploy_remote;
 #[cfg(feature = "deploy")]
 mod deploy_setup;
 mod helpers;
+#[cfg(feature = "template-tools")]
+mod sync_review;
 mod validate;
 
 use clap::{Parser, Subcommand};
@@ -55,6 +57,18 @@ enum XCommand {
     /// One-time remote provisioning (user, dirs, service)
     #[cfg(feature = "deploy")]
     DeploySetup,
+    /// Inspect committed changes in both directions without advancing markers
+    #[cfg(feature = "template-tools")]
+    SyncReview {
+        /// Downstream repository root
+        downstream_path: String,
+        /// Ledger key for a checkout whose directory differs from the project
+        #[arg(long)]
+        name: Option<String>,
+        /// Explicit downstream baseline when the ledger has no usable commit
+        #[arg(long)]
+        downstream_base: Option<String>,
+    },
     /// Print a downstream's template-feedback entries on or
     /// after its backfeed-ledger watermark (the `/template-
     /// backfeed` delta; requires the downstream path)
@@ -98,6 +112,16 @@ fn main() {
         XCommand::Deploy => deploy::deploy(),
         #[cfg(feature = "deploy")]
         XCommand::DeploySetup => deploy_setup::deploy_setup(),
+        #[cfg(feature = "template-tools")]
+        XCommand::SyncReview {
+            downstream_path,
+            name,
+            downstream_base,
+        } => sync_review::run(
+            &downstream_path,
+            name.as_deref(),
+            downstream_base.as_deref(),
+        ),
         #[cfg(feature = "template-tools")]
         XCommand::BackfeedDiff {
             downstream_path,

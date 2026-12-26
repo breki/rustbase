@@ -26,6 +26,10 @@ when relevant. The adapters read the original workflow files, including
 any referenced procedures, so edits to shared instructions apply to both
 agents. Arguments come from the user's invocation.
 
+Use `$template-sync-review ../keybred --name keybred` from Rustbase
+to review both histories. Use `--report-only` for the HTML report
+or resume from Rustbase with
+`$template-sync-review ../keybred --name keybred --resume PATH`.
 Use `$rustbase-adopt` for a downstream workflow and crate inventory.
 Use the Codex-only `$claude-to-codex` skill to add Codex to a Claude
 repository. `$handoff`, `$docs-audit`, and `$backlog-report` use the

@@ -5,7 +5,7 @@ integration and quality gates.
 
 ## What's included
 
-- **Codex** integration: `AGENTS.md`, 22 project skills,
+- **Codex** integration: `AGENTS.md`, [project skills](.agents/skills/),
   three reviewer roles, and a Stop validation hook. Shared
   workflows stay in `.claude/` so both agents use the same
   rules. See [Codex setup](docs/ai-agents/codex.md).
@@ -43,6 +43,9 @@ integration and quality gates.
     `docs/issues/<slug>.md`; Phase 2 codes with TDD;
     Phase 3 validates, retires the doc and hands off to
     `/commit`
+  - `/template-sync-review` -- compare both projects,
+    produce a local report and plan changes one decision
+    at a time
   - `/template-sync` -- pull improvements from the
     upstream rustbase template into a derived
     project; cross-references the project's open

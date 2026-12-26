@@ -114,6 +114,7 @@ cargo xtask dep-age-check [--base <ref>]  # cooldown-gate changed deps (vs HEAD 
 cargo xtask dep-preflight     # pin changed deps past cooldown pre-build
 cargo xtask deploy            # deploy to remote (see docs/deployment.md)
 cargo xtask deploy-setup      # one-time remote provisioning
+cargo xtask sync-review <ds-path>        # committed history in both directions
 cargo xtask backfeed-diff <ds-path>      # downstream feedback since watermark
 cargo xtask backfeed-record <ds-path> --watermark <date>  # advance watermark
 cargo xtask feedback-add --section <s> --title <t>  # append feedback entry
@@ -532,6 +533,7 @@ releases").
 | `/web-dev` | Axum, Svelte 5, Vite, Playwright patterns |
 | `/html-report` | Produce a self-contained local HTML report from the in-repo template (never a cloud Artifact) |
 | `/template-improve` | Log feedback for the rustbase template |
+| `/template-sync-review` | Review both directions, save decisions and propose a plan |
 | `/template-sync` | Sync upstream template changes |
 | `/template-backfeed` | Apply downstream feedback back into this template (template repo only) |
 
@@ -544,7 +546,7 @@ all on by default:
 |-|-|
 | `frontend` | the four `frontend-*` gates and commands, from the library's `frontend` feature |
 | `deploy` | `deploy`, `deploy-setup` |
-| `template-tools` | `sync-candidates`, `feedback-add`, `backfeed-*` (`/template-sync`, `/template-improve`, `/template-backfeed`) |
+| `template-tools` | `sync-candidates`, `feedback-add`, `backfeed-*`, `sync-review` (`/template-sync`, `/template-improve`, `/template-backfeed`) |
 | `clean-cache` | `cleanup` |
 
 A project drops a group by removing it from `default` in
